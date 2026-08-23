@@ -101,18 +101,18 @@ export function betToZone(bet) {
 
 export function getEntryZone(signal) {
   if (!signal) return null;
-  if (signal.signal_status === 'analyzing') return null;
 
-  const candidates = [
-    signal.entry_bet,
-    signal.bet,
-    signal.bet_recommendation,
-    signal.bet_safe,
-    signal.raw_message,
-    signal.raw_text,
-    signal.analysis?.bet,
-    signal.analysis?.betRecommendation,
-  ];
+  const candidates =
+    signal.signal_status === 'analyzing'
+      ? [signal.bet_recommendation, signal.bet_safe, signal.analysis?.bet, signal.analysis?.betRecommendation]
+      : [
+          signal.entry_bet,
+          signal.bet,
+          signal.bet_recommendation,
+          signal.bet_safe,
+          signal.analysis?.bet,
+          signal.analysis?.betRecommendation,
+        ];
 
   for (const value of candidates) {
     const zone = betToZone(value);
@@ -140,7 +140,11 @@ export function getActiveZone(signal) {
 export function getProbabilityBarZone(signal, showMonitoring) {
   if (!signal || showMonitoring) return null;
   if (signal.signal_status === 'analyzing') {
-    return betToZone(signal.analysis?.bet);
+    return (
+      betToZone(signal.bet_recommendation) ||
+      betToZone(signal.bet_safe) ||
+      betToZone(signal.analysis?.bet)
+    );
   }
   if (['confirmed', 'gale_update', 'result'].includes(signal.signal_status)) {
     return getEntryZone(signal);
@@ -153,7 +157,11 @@ export function getPredictedZone(signal, showMonitoring) {
   if (!signal || showMonitoring) return null;
 
   if (signal.signal_status === 'analyzing') {
-    return betToZone(signal.analysis?.bet);
+    return (
+      betToZone(signal.bet_recommendation) ||
+      betToZone(signal.bet_safe) ||
+      betToZone(signal.analysis?.bet)
+    );
   }
 
   if (signal.signal_status === 'confirmed' || signal.signal_status === 'gale_update') {
@@ -171,7 +179,11 @@ export function getPredictedZone(signal, showMonitoring) {
 export function isMonitoringAnalysis(signal, showMonitoring) {
   if (showMonitoring || !signal) return true;
   if (signal.signal_status === 'analyzing') {
-    return !betToZone(signal.analysis?.bet);
+    return !(
+      betToZone(signal.bet_recommendation) ||
+      betToZone(signal.bet_safe) ||
+      betToZone(signal.analysis?.bet)
+    );
   }
   return false;
 }

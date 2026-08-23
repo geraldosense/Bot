@@ -75,15 +75,33 @@ export async function fetchCasinoRounds(gameId = GAME_ID, limit = 200) {
   }
 }
 
-export async function fetchLatestCasinoSignal(gameId = GAME_ID) {
+export async function fetchLatestCasinoSignal(gameId = GAME_ID, scanLimit = 20) {
   try {
     await resolveCasinoConfig();
-    const path = `/rest/v1/sinais?jogo=eq.${gameId}&order=criado_em.desc&limit=1`;
+    const path = `/rest/v1/sinais?jogo=eq.${gameId}&order=criado_em.desc&limit=${scanLimit}`;
     const res = await casinoFetch(path);
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.length) return null;
-    return mapCasinoSignal(data[0]);
+
+    // 1ª passagem — sinal activo (entrada / gale / análise)
+    for (const row of data) {
+      const mapped = mapCasinoSignal(row);
+      if (!mapped) continue;
+      if (['confirmed', 'gale_update', 'analyzing'].includes(mapped.signal_status)) {
+        return mapped;
+      }
+    }
+
+    // 2ª passagem — resultado recente (ecrã de acerto/perda)
+    for (const row of data) {
+      const mapped = mapCasinoSignal(row);
+      if (!mapped || mapped.signal_status !== 'result') continue;
+      const ageMs = Date.now() - new Date(mapped.created_date).getTime();
+      if (ageMs <= 20000) return mapped;
+    }
+
+    return null;
   } catch (err) {
     console.error('[casino] Erro ao buscar sinal:', err.message);
     return null;
@@ -303,6 +321,20 @@ export async function fetchTodayHistoryBundleLight(gameId = GAME_ID, limit = 80)
   }
 }
 
+function signalFingerprint(signal) {
+  if (!signal) return '';
+  return [
+    signal.id,
+    signal.signal_status,
+    signal.bet_recommendation,
+    signal.bet_safe,
+    signal.entry_bet,
+    signal.bet,
+    signal.current_gale,
+    signal.result,
+  ].join('|');
+}
+
 export class CasinoDataProvider {
   constructor({ onRounds, onSignal, onStatus, onSyncScoreboard }) {
     this.onRounds = onRounds;
@@ -311,6 +343,7 @@ export class CasinoDataProvider {
     this.onSyncScoreboard = onSyncScoreboard;
     this.seenRoundIds = new Set();
     this.lastSignalId = null;
+    this.lastSignalFingerprint = null;
     this.connected = false;
     this.initialized = false;
     this.pollTimer = null;
@@ -351,11 +384,16 @@ export class CasinoDataProvider {
       historyContext: historyBundle.context,
     });
 
-    if (signal && signal.id !== this.lastSignalId) {
+    if (signal) {
+      const fp = signalFingerprint(signal);
+      const isNewId = signal.id !== this.lastSignalId;
+      this.lastSignalFingerprint = fp;
       this.lastSignalId = signal.id;
-      this.onSignal(signal, { isNew: true });
-    } else if (signal) {
-      this.onSignal(signal, { isNew: false });
+      this.onSignal(signal, { isNew: isNewId });
+    } else if (this.lastSignalFingerprint) {
+      this.lastSignalFingerprint = null;
+      this.lastSignalId = null;
+      this.onSignal(null, { cleared: true });
     }
 
     this.onStatus({
@@ -363,6 +401,8 @@ export class CasinoDataProvider {
       roundsCount: rounds.length,
       source: 'evolution_casino',
       monitoring: shouldShowMonitoring(signal),
+      latestSignalId: signal?.id ?? null,
+      latestBet: signal?.bet_recommendation || signal?.bet_safe || signal?.entry_bet || null,
     });
   }
 

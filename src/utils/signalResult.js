@@ -48,8 +48,6 @@ function parseBetZoneStrict(signal) {
     signal?.bet,
     signal?.bet_recommendation,
     signal?.bet_safe,
-    signal?.raw_message,
-    signal?.raw_text,
     signal?.analysis?.bet,
     signal?.analysis?.betRecommendation,
   ]) {
@@ -176,8 +174,6 @@ function collectBetCandidates(signal) {
     signal?.bet,
     signal?.bet_recommendation,
     signal?.bet_safe,
-    signal?.raw_message,
-    signal?.raw_text,
     signal?.analysis?.bet,
     signal?.analysis?.betRecommendation,
   ].filter(Boolean);
@@ -189,8 +185,6 @@ export function getSignalBetColor(signal) {
     signal?.bet,
     signal?.bet_recommendation,
     signal?.bet_safe,
-    signal?.raw_message,
-    signal?.raw_text,
   ]) {
     const zone = matchZoneFromText(value) || betToZone(value);
     if (!zone) continue;

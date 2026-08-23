@@ -234,9 +234,26 @@ export class SignalEngine {
   }
 
   setCasinoSignal(signal) {
-    if (!signal) return;
+    if (!signal) {
+      if (shouldShowMonitoring(this.currentSignal)) {
+        this.currentSignal = null;
+      }
+      this.emitState();
+      return;
+    }
 
     const prev = this.currentSignal;
+    const samePlay = prev && String(prev.id) === String(signal.id);
+
+    if (signal.signal_status === 'confirmed' && !samePlay) {
+      scoreboardStore.consumePendingEntry();
+      signal = {
+        ...signal,
+        entry_bet: signal.entry_bet || signal.bet || resolveEntryBet(signal),
+        bet: signal.bet || resolveEntryBet(signal),
+        bet_recommendation: signal.bet_recommendation || signal.bet_safe || resolveEntryBet(signal),
+      };
+    }
 
     if (signal.signal_status === 'confirmed' && !signal.entry_bet) {
       signal.entry_bet = signal.bet || resolveEntryBet(signal);
@@ -246,13 +263,12 @@ export class SignalEngine {
       scoreboardStore.recordEntryIntent(signal);
     }
 
-    if (signal.signal_status === 'gale_update' && prev) {
+    if (signal.signal_status === 'gale_update' && prev && samePlay) {
       signal = {
-        ...prev,
         ...signal,
-        entry_bet: prev.entry_bet || prev.bet || signal.entry_bet || signal.bet || resolveEntryBet(prev),
-        bet: prev.bet || prev.entry_bet || signal.bet || resolveEntryBet(prev),
-        bet_recommendation: prev.bet_recommendation || signal.bet_recommendation,
+        entry_bet: prev.entry_bet || prev.bet || signal.entry_bet || signal.bet || resolveEntryBet(signal),
+        bet: prev.bet || prev.entry_bet || signal.bet || resolveEntryBet(signal),
+        bet_recommendation: prev.bet_recommendation || signal.bet_recommendation || signal.bet_safe,
         tie_protection: signal.tie_protection ?? prev.tie_protection,
         gales: signal.gales ?? prev.gales ?? 0,
         analysis: signal.analysis || prev.analysis,
@@ -263,6 +279,17 @@ export class SignalEngine {
 
     const prevStatus = prev?.signal_status;
     this.currentSignal = this.enrichSignal(signal);
+
+    // Sinal expirado — volta ao modo análise (não cola cor antiga)
+    if (
+      this.currentSignal &&
+      shouldShowMonitoring(this.currentSignal) &&
+      this.currentSignal.signal_status !== 'analyzing'
+    ) {
+      this.currentSignal = null;
+      this.emitState();
+      return;
+    }
 
     if (signal.signal_status === 'result') {
       scoreboardStore.recordPlay(this.currentSignal);
@@ -302,7 +329,7 @@ export class SignalEngine {
       bet: isAnalyzing ? null : signal.entry_bet || signal.bet || bet,
       entry_bet: isAnalyzing ? null : signal.entry_bet || signal.bet || bet,
       bet_recommendation: isAnalyzing
-        ? signal.bet_recommendation || null
+        ? signal.bet_recommendation || signal.bet_safe || null
         : signal.bet_recommendation || signal.entry_bet || signal.bet || bet,
       ia_assertividade: assertividade,
       meets_assertivity_target: meetsTarget,
