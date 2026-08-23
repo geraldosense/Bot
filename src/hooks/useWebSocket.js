@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { normalizeScoreboard } from '../utils/scoreboard';
 import { normalizeHistoryList } from '../utils/historyNormalize';
+import { resolveAlertOutcome } from '../utils/playResult';
 
 const GAME_ID = 'bac_bo';
 const USE_POLLING = import.meta.env.VITE_SIGNAL_MODE === 'poll';
@@ -96,13 +97,29 @@ export function useWebSocket(options = {}) {
 
   const applySnapshot = useCallback(
     (data) => {
+      const liveSignal = data.rawSignal ?? data.signal;
+      const isLiveEntry = ['confirmed', 'gale_update', 'result'].includes(liveSignal?.signal_status);
+      const effectiveMonitoring = isLiveEntry ? false : data.monitoring;
+
       setSnapshot((prev) => ({
         ...data,
-        signal: data.monitoring ? null : data.signal,
+        signal: effectiveMonitoring ? null : data.signal ?? liveSignal,
+        rawSignal: liveSignal,
+        monitoring: effectiveMonitoring,
         history: normalizeHistoryList(data.history || []),
         scoreboard: applyScoreboard(data.scoreboard),
         gameId: GAME_ID,
       }));
+
+      if (data.playResult?.signal?.id) {
+        onPlayResultRef.current?.(data.playResult);
+      } else if (liveSignal?.signal_status === 'result') {
+        const outcome = resolveAlertOutcome(liveSignal);
+        if (outcome) {
+          onPlayResultRef.current?.({ signal: liveSignal, outcome });
+        }
+      }
+
       onSnapshotRef.current?.(data);
     },
     [applyScoreboard],

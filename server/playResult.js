@@ -51,6 +51,12 @@ export function resolveAlertOutcome(signal) {
   if (result === 'green') return 'green';
   if (result === 'loss' || result === 'red') return 'loss';
 
+  const raw = String(reconciled.raw_message || reconciled.raw_text || '').toUpperCase();
+  if (raw.includes('GREEN') || raw.includes('✅') || raw.includes('ACERT')) return 'green';
+  if (raw.includes('LOSS') || raw.includes('RED') || raw.includes('PERD') || raw.includes('❌')) {
+    return 'loss';
+  }
+
   return classifyPlayResult(reconciled);
 }
 

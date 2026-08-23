@@ -10,6 +10,7 @@ import {
   getColorConfig,
   getGaleProgress,
   isMonitoringAnalysis,
+  resolveDisplayBet,
 } from '../utils/bacBoStats';
 import { normalizeScoreboard } from '../utils/scoreboard';
 import { getPremiumBadge } from '../utils/playResult';
@@ -287,8 +288,9 @@ function StatusPanel({
   monitoringAnalysis,
 }) {
   const resultSummary = signal && (isSuccess || isLoss) ? getHistorySummary(signal) : null;
-  const entrySummary = signal && !isSuccess && !isLoss ? getHistorySummary(signal) : null;
-  const entryZone = predictedZone || entrySummary?.betZone || entrySummary?.bet?.zone;
+  const displayBet = signal && !isSuccess && !isLoss ? resolveDisplayBet(signal) : null;
+  const entrySummary = displayBet ? { bet: displayBet, betZone: displayBet.zone } : null;
+  const entryZone = predictedZone || displayBet?.zone || resultSummary?.betZone;
   const entryCfg = entryZone ? getColorConfig(entryZone) : null;
   const showEntryColor =
     entryZone && !showMonitoring && !monitoringAnalysis && !isSuccess && !isLoss;
@@ -424,9 +426,9 @@ function StatusPanel({
           </motion.h2>
         </AnimatePresence>
 
-        {showEntryColor && entrySummary?.bet && (isGale || isConfirmed) && (
+        {showEntryColor && displayBet && (isGale || isConfirmed) && (
           <div className="mt-3">
-            <BetColorChip bet={entrySummary.bet} size="lg" />
+            <BetColorChip bet={displayBet} size="lg" />
           </div>
         )}
 
@@ -558,7 +560,7 @@ export default function BacBoAIPanel({
         isLoss={isLoss}
         isGale={isGale}
         predictedZone={predictedZone}
-        isConfirmed={isConfirmed && !isGale}
+        isConfirmed={isConfirmed || isGale}
         showMonitoring={showMonitoring}
         monitoringAnalysis={monitoringAnalysis}
         signal={signal}

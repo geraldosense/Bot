@@ -219,7 +219,7 @@ export function getSignalBetColor(signal) {
 }
 
 export function getSignalOutcomeColor(signal) {
-  const candidates = [signal?.result_value, signal?.actual_outcome];
+  const candidates = [signal?.result_value, signal?.actual_outcome, signal?.raw_message, signal?.raw_text];
 
   for (const value of candidates) {
     const zone = matchZoneFromText(value);

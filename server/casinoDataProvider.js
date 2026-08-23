@@ -107,18 +107,31 @@ export async function fetchLatestCasinoSignal(gameId = GAME_ID, scanLimit = 25) 
     }
 
     let active = null;
+
+    // 1 — entrada activa ou gale (cor visível)
     for (const mapped of context) {
-      if (['confirmed', 'gale_update', 'analyzing'].includes(mapped.signal_status)) {
+      if (['confirmed', 'gale_update'].includes(mapped.signal_status)) {
         active = mapped;
         break;
       }
     }
 
+    // 2 — resultado recente confirmado pelo casino (ACERTOU/PERDEU)
     if (!active) {
       for (const mapped of context) {
         if (mapped.signal_status !== 'result') continue;
         const ageMs = Date.now() - new Date(mapped.created_date).getTime();
         if (ageMs <= 20000) {
+          active = mapped;
+          break;
+        }
+      }
+    }
+
+    // 3 — analisando mesa
+    if (!active) {
+      for (const mapped of context) {
+        if (mapped.signal_status === 'analyzing') {
           active = mapped;
           break;
         }
@@ -272,8 +285,8 @@ export function mapCasinoSignal(row) {
     gales: Number(row.gales) || 3,
     current_gale: Number(row.current_gale) || 0,
     result: parseResultFlag(row) || (row.signal_status === 'green' ? 'green' : null),
-    result_value: row.result_value,
-    actual_outcome: row.result_value || null,
+    result_value: row.result_value || parseOutcomeFromRawText(row.raw_text) || null,
+    actual_outcome: row.result_value || parseOutcomeFromRawText(row.raw_text) || null,
     scoreboard_green: Number(row.scoreboard_green) || 0,
     scoreboard_red: Number(row.scoreboard_red) || 0,
     win_rate: row.win_rate,
@@ -301,10 +314,25 @@ function parseResultFlag(row) {
   if (raw === 'loss' || raw === 'red') return 'loss';
 
   const rv = String(row?.result_value || '').toLowerCase();
-  if (!rv) return null;
   if (rv.includes('green') || rv.includes('acert') || rv.includes('win')) return 'green';
   if (rv.includes('loss') || rv.includes('red') || rv.includes('perd')) return 'loss';
 
+  const text = String(row?.raw_text || '');
+  const upper = text.toUpperCase();
+  if (upper.includes('GREEN') || text.includes('✅') || upper.includes('ACERT')) return 'green';
+  if (upper.includes('LOSS') || upper.includes('RED') || upper.includes('PERD') || text.includes('❌')) {
+    return 'loss';
+  }
+
+  return null;
+}
+
+function parseOutcomeFromRawText(raw) {
+  if (!raw) return null;
+  const text = String(raw);
+  if (text.includes('🔵') || /\(🔵\)/.test(text)) return 'Player';
+  if (text.includes('🔴') || /\(🔴\)/.test(text)) return 'Banker';
+  if (text.includes('🟡') || /\(🟡\)/.test(text)) return 'Tie';
   return null;
 }
 
@@ -316,7 +344,7 @@ export function shouldShowMonitoring(signal) {
 
   if (signal.signal_status === 'analyzing') return true;
   if (signal.signal_status === 'confirmed') return ageMs > 120000;
-  if (signal.signal_status === 'result') return ageMs > 15000;
+  if (signal.signal_status === 'result') return ageMs > 20000;
   if (signal.signal_status === 'gale_update') return ageMs > 120000;
   return ageMs > 180000;
 }

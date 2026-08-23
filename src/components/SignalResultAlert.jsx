@@ -81,12 +81,12 @@ export default function SignalResultAlert({ alert, onDismiss }) {
                 )}
                 {isGreen && (
                   <p className="text-emerald-400/70 text-[10px] mt-1 font-bold uppercase tracking-wide">
-                    ✓ Entrada confirmada pela mesa
+                    ✓ Mesa Evolution confirmou a cor certa
                   </p>
                 )}
                 {!isGreen && (
                   <p className="text-red-400/70 text-[10px] mt-1 font-bold uppercase tracking-wide">
-                    ✗ Resultado RED registado
+                    ✗ Mesa confirmou — próxima análise em breve
                   </p>
                 )}
               </div>

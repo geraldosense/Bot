@@ -19,8 +19,8 @@ function buildAlertFromSignal(signal) {
     outcome,
     title: isGreen ? 'ACERTOU ✓' : 'PERDEU ✗',
     message: isGreen
-      ? `Entrada confirmada — ${attemptLine.toLowerCase()}`
-      : `Entrada perdida — ${attemptLine.toLowerCase()}`,
+      ? `SMS: Acertou a cor! ${attemptLine}`
+      : `SMS: Não acertou. ${attemptLine}`,
     sub: color
       ? isGreen
         ? `Cor acertada: ${color.emoji} ${color.label}`

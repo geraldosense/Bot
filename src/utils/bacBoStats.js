@@ -122,6 +122,21 @@ export function getEntryZone(signal) {
   return null;
 }
 
+/** Chip / esfera — cor da aposta para painel ao vivo */
+export function resolveDisplayBet(signal) {
+  const zone = getEntryZone(signal);
+  if (!zone) return null;
+  const cfg = getColorConfig(zone);
+  if (!cfg) return null;
+  return {
+    zone,
+    label: cfg.bet,
+    emoji: cfg.emoji,
+    hex: cfg.hex,
+    casinoLabel: cfg.casinoLabel,
+  };
+}
+
 export function getActiveZone(signal) {
   if (!signal) return null;
 

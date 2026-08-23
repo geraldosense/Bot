@@ -291,17 +291,6 @@ export class SignalEngine {
     const prevStatus = prev?.signal_status;
     this.currentSignal = this.enrichSignal(signal);
 
-    // Sinal expirado — volta ao modo análise (não cola cor antiga)
-    if (
-      this.currentSignal &&
-      shouldShowMonitoring(this.currentSignal) &&
-      this.currentSignal.signal_status !== 'analyzing'
-    ) {
-      this.currentSignal = null;
-      this.emitState();
-      return;
-    }
-
     if (signal.signal_status === 'result') {
       scoreboardStore.recordPlay(this.currentSignal);
       this.rebuildDayHistory();
@@ -341,10 +330,19 @@ export class SignalEngine {
       entry_bet: isAnalyzing ? null : signal.entry_bet || signal.bet || bet,
       bet_recommendation: isAnalyzing
         ? signal.bet_recommendation || signal.bet_safe || null
-        : signal.bet_recommendation || signal.entry_bet || signal.bet || bet,
+        : signal.bet_recommendation || signal.bet_safe || signal.entry_bet || signal.bet || bet,
       ia_assertividade: assertividade,
       meets_assertivity_target: meetsTarget,
       confidence: meetsTarget ? assertividade : signal.confidence ?? null,
+      analysis:
+        signal.analysis ||
+        (!isAnalyzing && bet
+          ? {
+              bet,
+              betRecommendation: signal.bet_recommendation || signal.bet_safe || bet,
+              reason: signal.entry_condition || 'Sinal confirmado pela mesa Evolution Bac Bo',
+            }
+          : null),
     };
 
     return signal.signal_status === 'result' ? reconcileSignalResult(enriched) : enriched;
@@ -359,11 +357,28 @@ export class SignalEngine {
 
   getSnapshot() {
     const monitoring = shouldShowMonitoring(this.currentSignal);
+    const activePhases = ['confirmed', 'gale_update', 'result'];
+    const forceShow = activePhases.includes(this.currentSignal?.signal_status);
+    const effectiveMonitoring = forceShow ? false : monitoring;
+
+    let playResult = null;
+    if (this.currentSignal?.signal_status === 'result') {
+      const outcome = resolveAlertOutcome(this.currentSignal);
+      if (outcome) {
+        playResult = {
+          outcome,
+          signal: this.currentSignal,
+          alert: buildPlayResultAlert(this.currentSignal, outcome),
+        };
+      }
+    }
+
     return {
-      state: this.resolveState(monitoring),
-      signal: monitoring ? null : this.currentSignal,
+      state: this.resolveState(effectiveMonitoring),
+      signal: effectiveMonitoring ? null : this.currentSignal,
       rawSignal: this.currentSignal,
-      monitoring,
+      monitoring: effectiveMonitoring,
+      playResult,
       rounds: this.rounds.slice(0, 200),
       history: this.signalHistory,
       scoreboard: this.getScoreboard(),
