@@ -2,7 +2,10 @@ import { useMemo, useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, ChevronDown, ChevronUp, History, Wifi, X } from 'lucide-react';
 import { formatTime } from '../hooks/useWebSocket';
-import { getHistoryEntrySummary } from '../utils/signalResult';
+import { getHistoryEntrySummary, getGalePathDots } from '../utils/signalResult';
+import BetColorChip, { BetColorAccentBar } from './BetColorChip';
+import { BacBoColorSphereRow } from './BacBoColorSphere';
+import { formatAttemptLabel } from '../utils/bacBoStats';
 import {
   normalizeHistoryList,
   computeHistoryStats,
@@ -19,8 +22,23 @@ const RESULT_FILTERS = [
 /** Uma linha = 1 entrada finalizada pelo robô */
 function HistoryEntryRow({ signal, index, total, isLatest, live, expanded, onToggle }) {
   const summary = getHistoryEntrySummary(signal);
-  const { bet, isGreen, resultLabel, resultEmoji, sequenceRaw, saiu, gales, tieProtection, boardG, boardR, boardWr, resultHint } =
-    summary;
+  const {
+    bet,
+    isGreen,
+    resultLabel,
+    resultEmoji,
+    sequenceRaw,
+    saiu,
+    gales,
+    currentGale,
+    tieProtection,
+    boardG,
+    boardR,
+    boardWr,
+    resultHint,
+  } = summary;
+  const galePath = getGalePathDots(signal);
+  const attemptLabel = formatAttemptLabel(currentGale);
 
   return (
     <motion.div
@@ -38,14 +56,16 @@ function HistoryEntryRow({ signal, index, total, isLatest, live, expanded, onTog
           onToggle();
         }
       }}
-      className={`rounded-xl border px-3 py-2.5 cursor-pointer select-none transition-colors ${
+      className={`relative overflow-hidden rounded-xl border px-3 py-2.5 pl-4 cursor-pointer select-none transition-colors ${
         isGreen
           ? 'border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-950/30'
           : 'border-red-500/25 bg-red-950/15 hover:bg-red-950/25'
       } ${isLatest && live ? 'ring-1 ring-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.12)]' : ''}`}
     >
-      <div className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 items-center">
-        <div className="flex items-center gap-2 shrink-0">
+      <BetColorAccentBar zone={bet?.zone} bet={bet} />
+
+      <div className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1.5 items-center">
+        <div className="flex flex-col items-center gap-1.5 shrink-0">
           <div
             className={`w-7 h-7 rounded-lg flex items-center justify-center ${
               isGreen ? 'bg-emerald-500' : 'bg-red-500'
@@ -58,33 +78,39 @@ function HistoryEntryRow({ signal, index, total, isLatest, live, expanded, onTog
             )}
           </div>
           <span
-            className={`text-xs font-black tracking-wider whitespace-nowrap ${
+            className={`text-[9px] font-black tracking-wider whitespace-nowrap ${
               isGreen ? 'text-emerald-400' : 'text-red-400'
             }`}
           >
-            {resultLabel} {resultEmoji}
+            {resultLabel}
           </span>
         </div>
 
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-3 flex-wrap text-[10px]">
-            <div className="flex items-center gap-1 min-w-0">
-              <span className="text-[9px] font-bold text-zinc-500 uppercase shrink-0">Aposta</span>
-              {bet ? (
-                <span className="font-bold text-zinc-200 truncate">
-                  {bet.emoji} {bet.label}
-                </span>
-              ) : (
-                <span className="text-zinc-600">—</span>
-              )}
-            </div>
-            {!isGreen && saiu && (
-              <div className="flex items-center gap-1">
-                <span className="text-[9px] font-bold text-zinc-500 uppercase shrink-0">Saiu</span>
-                <span className="font-bold text-zinc-300">{saiu}</span>
-              </div>
-            )}
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <BetColorChip bet={bet} size="sm" />
+            <span className="text-[9px] font-bold text-zinc-500 uppercase">{attemptLabel}</span>
           </div>
+
+          {galePath.length > 1 && (
+            <div className="flex items-center gap-2">
+              <span className="text-[8px] font-bold text-zinc-600 uppercase shrink-0">Tentativas</span>
+              <BacBoColorSphereRow zones={galePath} size="sm" gap="gap-1" />
+            </div>
+          )}
+
+          {!isGreen && saiu && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[9px] font-bold text-zinc-500 uppercase shrink-0">Saiu</span>
+              <BetColorChip
+                zone={
+                  saiu === 'AZUL' ? 'player' : saiu === 'VERMELHO' ? 'banker' : saiu === 'EMPATE' ? 'tie' : null
+                }
+                size="sm"
+              />
+            </div>
+          )}
+
           <div className="flex items-start gap-1.5 min-w-0">
             <span className="text-[9px] font-bold text-zinc-500 uppercase shrink-0 pt-0.5">Seq</span>
             <span className="text-[10px] font-mono text-zinc-400 leading-snug break-all line-clamp-2">
@@ -112,9 +138,9 @@ function HistoryEntryRow({ signal, index, total, isLatest, live, expanded, onTog
       {expanded && (
         <div className="mt-2.5 pt-2.5 border-t border-zinc-800/80 space-y-2 text-[10px]">
           {bet && (
-            <p className="text-zinc-400">
-              <span className="text-zinc-500 font-bold uppercase text-[9px]">Recomendação IA · </span>
-              {bet.emoji} {bet.label}
+            <p className="text-zinc-400 flex items-center gap-2 flex-wrap">
+              <span className="text-zinc-500 font-bold uppercase text-[9px]">Recomendação IA</span>
+              <BetColorChip bet={bet} />
             </p>
           )}
           <p className="text-zinc-400">

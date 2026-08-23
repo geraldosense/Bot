@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isMonitoringAnalysis } from '../utils/bacBoStats';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useResultAlerts } from '../hooks/useResultAlerts';
 import BacBoAIPanel from '../components/BacBoAIPanel';
@@ -23,8 +24,8 @@ export default function BacBo() {
     return () => clearInterval(timer);
   }, [connected, refreshHistory]);
 
-  const showMonitoring = snapshot.monitoring ?? !snapshot.signal;
-  const activeSignal = showMonitoring ? null : snapshot.signal;
+  const activeSignal = snapshot.rawSignal ?? snapshot.signal;
+  const showMonitoring = isMonitoringAnalysis(activeSignal, snapshot.monitoring);
 
   return (
     <div

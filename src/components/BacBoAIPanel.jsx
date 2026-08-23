@@ -14,6 +14,7 @@ import {
 import { normalizeScoreboard } from '../utils/scoreboard';
 import { getPremiumBadge } from '../utils/playResult';
 import { getHistorySummary } from '../utils/signalResult';
+import BetColorChip from './BetColorChip';
 import BacBoLogo from './BacBoLogo';
 import ScoreboardCards from './ScoreboardCards';
 import GaleProgressBars from './GaleProgressBars';
@@ -153,6 +154,7 @@ function CasinoColorIndicator({
   const labels = {
     prediction: { top: 'PREVISÃO', bottom: cfg.label },
     bet: { top: 'APOSTAR EM', bottom: cfg.label },
+    gale: { top: 'MANTER A MESMA COR', bottom: cfg.bet },
     win: { top: 'COR ACERTADA', bottom: cfg.label },
     'loss-bet': { top: 'APOSTOU', bottom: cfg.label },
     'loss-outcome': { top: 'SAIU', bottom: cfg.label },
@@ -276,6 +278,7 @@ function StatusPanel({
   isAnalyzing,
   isSuccess,
   isLoss,
+  isGale,
   predictedZone,
   isConfirmed,
   showMonitoring,
@@ -284,10 +287,14 @@ function StatusPanel({
   monitoringAnalysis,
 }) {
   const resultSummary = signal && (isSuccess || isLoss) ? getHistorySummary(signal) : null;
-  const showColor =
-    predictedZone && !showMonitoring && !monitoringAnalysis && !isSuccess && !isLoss;
+  const entrySummary = signal && !isSuccess && !isLoss ? getHistorySummary(signal) : null;
+  const entryZone = predictedZone || entrySummary?.betZone || entrySummary?.bet?.zone;
+  const entryCfg = entryZone ? getColorConfig(entryZone) : null;
+  const showEntryColor =
+    entryZone && !showMonitoring && !monitoringAnalysis && !isSuccess && !isLoss;
   const showSatellite =
-    (monitoringAnalysis || (isAnalyzing && !predictedZone)) && !isSuccess && !isLoss;
+    (monitoringAnalysis || (isAnalyzing && !entryZone)) && !isSuccess && !isLoss;
+  const colorVariant = isGale ? 'gale' : isConfirmed ? 'bet' : 'prediction';
 
   return (
     <div
@@ -334,17 +341,19 @@ function StatusPanel({
                   />
                 ) : null}
               </motion.div>
-            ) : showColor ? (
+            ) : showEntryColor ? (
               <motion.div
-                key={`color-${predictedZone}`}
+                key={`color-${entryZone}-${colorVariant}`}
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
               >
                 <CasinoColorIndicator
-                  zone={predictedZone}
-                  pulsing={isAnalyzing || isConfirmed}
-                  confirmed={isConfirmed}
+                  zone={entryZone}
+                  variant={colorVariant}
+                  pulsing={isAnalyzing || isConfirmed || isGale}
+                  confirmed={isConfirmed || isGale}
+                  size={isGale ? 'lg' : 'md'}
                 />
               </motion.div>
             ) : showSatellite ? (
@@ -396,23 +405,36 @@ function StatusPanel({
                 ? 'text-2xl sm:text-3xl text-emerald-400'
                 : isLoss
                   ? 'text-xl sm:text-2xl text-red-400'
-                  : 'text-lg sm:text-xl text-white'
+                  : isGale && entryCfg
+                    ? 'text-xl sm:text-2xl'
+                    : isConfirmed && entryCfg
+                      ? 'text-xl sm:text-2xl'
+                      : 'text-lg sm:text-xl text-white'
             }`}
             style={{
+              color: !isSuccess && !isLoss && entryCfg ? entryCfg.hex : undefined,
               textShadow: isSuccess
                 ? '0 0 28px rgba(16,185,129,0.45)'
-                : '0 2px 10px rgba(0,0,0,0.5)',
+                : entryCfg && !isSuccess && !isLoss
+                  ? `0 0 24px ${entryCfg.glow}`
+                  : '0 2px 10px rgba(0,0,0,0.5)',
             }}
           >
             {main}
           </motion.h2>
         </AnimatePresence>
 
+        {showEntryColor && entrySummary?.bet && (isGale || isConfirmed) && (
+          <div className="mt-3">
+            <BetColorChip bet={entrySummary.bet} size="lg" />
+          </div>
+        )}
+
         {(isSuccess || isLoss) && signal && (
           <ResultDetails signal={signal} compact={isSuccess} />
         )}
 
-        {isAnalyzing && !showColor && (
+        {isAnalyzing && !showEntryColor && (
           <div className="flex gap-1 mt-3">
             {[0, 1, 2].map((i) => (
               <motion.div
@@ -534,8 +556,9 @@ export default function BacBoAIPanel({
         isAnalyzing={isAnalyzing}
         isSuccess={isSuccess}
         isLoss={isLoss}
+        isGale={isGale}
         predictedZone={predictedZone}
-        isConfirmed={isConfirmed}
+        isConfirmed={isConfirmed && !isGale}
         showMonitoring={showMonitoring}
         monitoringAnalysis={monitoringAnalysis}
         signal={signal}

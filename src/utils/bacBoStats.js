@@ -107,6 +107,9 @@ export function getEntryZone(signal) {
     signal.entry_bet,
     signal.bet,
     signal.bet_recommendation,
+    signal.bet_safe,
+    signal.raw_message,
+    signal.raw_text,
     signal.analysis?.bet,
     signal.analysis?.betRecommendation,
   ];

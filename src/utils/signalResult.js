@@ -43,7 +43,16 @@ export function reconcileHistorySignal(signal) {
 }
 
 function parseBetZoneStrict(signal) {
-  for (const value of [signal?.entry_bet, signal?.bet, signal?.bet_recommendation, signal?.bet_safe]) {
+  for (const value of [
+    signal?.entry_bet,
+    signal?.bet,
+    signal?.bet_recommendation,
+    signal?.bet_safe,
+    signal?.raw_message,
+    signal?.raw_text,
+    signal?.analysis?.bet,
+    signal?.analysis?.betRecommendation,
+  ]) {
     const zone = matchZoneFromText(value) || betToZone(value);
     if (zone) return zone;
   }
@@ -167,13 +176,22 @@ function collectBetCandidates(signal) {
     signal?.bet,
     signal?.bet_recommendation,
     signal?.bet_safe,
+    signal?.raw_message,
+    signal?.raw_text,
     signal?.analysis?.bet,
     signal?.analysis?.betRecommendation,
   ].filter(Boolean);
 }
 
 export function getSignalBetColor(signal) {
-  for (const value of [signal?.entry_bet, signal?.bet, signal?.bet_recommendation, signal?.bet_safe]) {
+  for (const value of [
+    signal?.entry_bet,
+    signal?.bet,
+    signal?.bet_recommendation,
+    signal?.bet_safe,
+    signal?.raw_message,
+    signal?.raw_text,
+  ]) {
     const zone = matchZoneFromText(value) || betToZone(value);
     if (!zone) continue;
     const config = getColorConfig(zone);
