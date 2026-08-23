@@ -1,0 +1,271 @@
+import { sendJson, getBearerToken, parseBody, handleError } from './vercelHttp.js';
+import {
+  ensureAuthReady,
+  verifyToken,
+  sanitizeUser,
+  hasPermission,
+  ROLES,
+} from './auth/index.js';
+import { isManagerOrAbove } from './auth/roleHierarchy.js';
+import {
+  findById,
+  listUsers,
+  getStorageMode,
+  getAccountStats,
+  approveVip,
+  revokeVip,
+  listVipRequests,
+  requestVipPromotion,
+  rejectVipRequest,
+  requestVipRevocation,
+  listVipRevocationRequests,
+  approveVipRevocation,
+  rejectVipRevocationRequest,
+  promoteToAdmin,
+  demoteAdmin,
+  updateAdminPermissions,
+  promoteToManager,
+  demoteManager,
+} from './auth/userStore.js';
+
+const emptySessions = {
+  getActiveUsers: () => [],
+  getConnectionCount: () => 0,
+};
+
+function enrichUsersWithActivity(users) {
+  const now = Date.now();
+  const onlineMs = 5 * 60 * 1000;
+  return users
+    .filter((u) => u.role !== ROLES.SUPER_ADMIN)
+    .map((u) => {
+      const lastSeenMs = u.lastSeenAt ? new Date(u.lastSeenAt).getTime() : 0;
+      const online = lastSeenMs > 0 && now - lastSeenMs <= onlineMs;
+      return {
+        ...u,
+        activity: {
+          online,
+          usingIa: false,
+          iaConnections: 0,
+          iaLastSeen: null,
+          lastLoginAt: u.lastLoginAt || null,
+          lastSeenAt: u.lastSeenAt || null,
+        },
+      };
+    })
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+async function getAuthUser(req) {
+  await ensureAuthReady();
+  const token = getBearerToken(req);
+  if (!token) throw Object.assign(new Error('Não autenticado'), { status: 401 });
+  const payload = verifyToken(token);
+  if (!payload) throw Object.assign(new Error('Sessão expirada'), { status: 401 });
+  const user = sanitizeUser(await findById(payload.sub));
+  if (!user) throw Object.assign(new Error('Utilizador não encontrado'), { status: 401 });
+  return user;
+}
+
+function assertManager(user) {
+  if (!isManagerOrAbove(user)) {
+    throw Object.assign(new Error('Acesso Proprietário ou Gerente necessário'), { status: 403 });
+  }
+}
+
+function assertSuperAdmin(user) {
+  if (user.role !== ROLES.SUPER_ADMIN) {
+    throw Object.assign(new Error('Acesso Proprietário necessário'), { status: 403 });
+  }
+}
+
+function assertPermission(user, permission) {
+  if (!hasPermission(user, permission)) {
+    throw Object.assign(new Error('Sem permissão para esta ação'), { status: 403 });
+  }
+}
+
+function userIdFrom(path, action) {
+  const m = path.match(new RegExp(`^/api/admin/users/([^/]+)${action}$`));
+  return m?.[1];
+}
+
+function idFromPromote(path, prefix) {
+  const m = path.match(new RegExp(`^/api/admin/${prefix}/([^/]+)$`));
+  return m?.[1];
+}
+
+export async function handleAdminRequest(req, res) {
+  const path = (req.url || '').split('?')[0];
+  const method = req.method || 'GET';
+  const body = method === 'GET' ? {} : parseBody(req);
+
+  try {
+    if (method === 'GET' && path === '/api/admin/overview') {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const allUsers = (await listUsers()).map(sanitizeUser);
+      const users = enrichUsersWithActivity(allUsers);
+      return sendJson(res, 200, {
+        stats: {
+          ...(await getAccountStats()),
+          onlineNow: users.filter((u) => u.activity.online).length,
+          iaActiveNow: 0,
+          iaConnections: 0,
+        },
+        users,
+        iaActive: [],
+        storage: getStorageMode(),
+      });
+    }
+
+    if (method === 'GET' && path === '/api/admin/users') {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const allUsers = (await listUsers()).map(sanitizeUser);
+      return sendJson(res, 200, { users: enrichUsersWithActivity(allUsers) });
+    }
+
+    if (method === 'GET' && path === '/api/admin/active-users') {
+      const user = await getAuthUser(req);
+      assertPermission(user, 'can_view_active_users');
+      return sendJson(res, 200, { count: 0, users: [], totalConnections: 0 });
+    }
+
+    if (method === 'GET' && path === '/api/admin/vip-requests') {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      return sendJson(res, 200, { requests: await listVipRequests() });
+    }
+
+    if (method === 'GET' && path === '/api/admin/vip-revocation-requests') {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      return sendJson(res, 200, { requests: await listVipRevocationRequests() });
+    }
+
+    if (method === 'GET' && path === '/api/admin/members') {
+      const user = await getAuthUser(req);
+      assertPermission(user, 'can_request_vip');
+      const members = (await listUsers()).filter((u) => u.role === ROLES.MEMBER).map(sanitizeUser);
+      return sendJson(res, 200, { users: members });
+    }
+
+    if (method === 'GET' && path === '/api/admin/vips') {
+      const user = await getAuthUser(req);
+      assertPermission(user, 'can_request_vip');
+      const vips = (await listUsers()).filter((u) => u.role === ROLES.VIP).map(sanitizeUser);
+      return sendJson(res, 200, { users: vips });
+    }
+
+    const approveVipId = method === 'POST' ? userIdFrom(path, '/approve-vip') : null;
+    if (approveVipId) {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const updated = await approveVip(approveVipId, user.id);
+      return sendJson(res, 200, { user: updated, message: 'VIP aprovado com sucesso' });
+    }
+
+    const revokeVipId = method === 'POST' ? userIdFrom(path, '/revoke-vip') : null;
+    if (revokeVipId) {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const updated = await revokeVip(revokeVipId, user);
+      return sendJson(res, 200, { user: updated, message: 'VIP removido — utilizador voltou a membro normal' });
+    }
+
+    const requestVipId = method === 'POST' ? userIdFrom(path, '/request-vip') : null;
+    if (requestVipId) {
+      const user = await getAuthUser(req);
+      assertPermission(user, 'can_request_vip');
+      const updated = await requestVipPromotion(requestVipId, user.id);
+      return sendJson(res, 200, {
+        user: updated,
+        message: 'Pedido enviado ao Proprietário ou Gerente para aprovação VIP',
+      });
+    }
+
+    const rejectVipId = method === 'POST' ? userIdFrom(path, '/reject-vip-request') : null;
+    if (rejectVipId) {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const updated = await rejectVipRequest(rejectVipId);
+      return sendJson(res, 200, { user: updated, message: 'Pedido VIP rejeitado' });
+    }
+
+    const requestRevokeId = method === 'POST' ? userIdFrom(path, '/request-vip-revocation') : null;
+    if (requestRevokeId) {
+      const user = await getAuthUser(req);
+      assertPermission(user, 'can_request_vip');
+      const updated = await requestVipRevocation(requestRevokeId, user.id, body?.reason);
+      return sendJson(res, 200, {
+        user: updated,
+        message: 'Pedido de exoneração VIP enviado ao Proprietário ou Gerente',
+      });
+    }
+
+    const approveRevokeId = method === 'POST' ? userIdFrom(path, '/approve-vip-revocation') : null;
+    if (approveRevokeId) {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const updated = await approveVipRevocation(approveRevokeId, user.id);
+      return sendJson(res, 200, { user: updated, message: 'Exoneração VIP aprovada — utilizador voltou a membro' });
+    }
+
+    const rejectRevokeId = method === 'POST' ? userIdFrom(path, '/reject-vip-revocation') : null;
+    if (rejectRevokeId) {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const updated = await rejectVipRevocationRequest(rejectRevokeId);
+      return sendJson(res, 200, { user: updated, message: 'Pedido de exoneração rejeitado' });
+    }
+
+    const demoteAdminId = method === 'POST' ? userIdFrom(path, '/demote-admin') : null;
+    if (demoteAdminId) {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const updated = await demoteAdmin(demoteAdminId, user);
+      return sendJson(res, 200, { user: updated, message: 'Administrador removido — voltou a membro VIP' });
+    }
+
+    const demoteManagerId = method === 'POST' ? userIdFrom(path, '/demote-manager') : null;
+    if (demoteManagerId) {
+      const user = await getAuthUser(req);
+      assertSuperAdmin(user);
+      const updated = await demoteManager(demoteManagerId, user);
+      return sendJson(res, 200, { user: updated, message: 'Gerente rebaixado — voltou a membro VIP' });
+    }
+
+    const promoteAdminId = method === 'POST' ? idFromPromote(path, 'promote-admin') : null;
+    if (promoteAdminId) {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const updated = await promoteToAdmin(
+        promoteAdminId,
+        { can_view_active_users: body.can_view_active_users ?? true, can_request_vip: body.can_request_vip ?? true },
+        user,
+      );
+      return sendJson(res, 200, { user: updated, message: 'Promovido a Admin' });
+    }
+
+    const promoteManagerId = method === 'POST' ? idFromPromote(path, 'promote-manager') : null;
+    if (promoteManagerId) {
+      const user = await getAuthUser(req);
+      assertSuperAdmin(user);
+      const updated = await promoteToManager(promoteManagerId, user.id);
+      return sendJson(res, 200, { user: updated, message: 'Promovido a Gerente — superior aos admins' });
+    }
+
+    const permissionsId = method === 'PATCH' ? path.match(/^\/api\/admin\/permissions\/([^/]+)$/)?.[1] : null;
+    if (permissionsId) {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const updated = await updateAdminPermissions(permissionsId, body, user);
+      return sendJson(res, 200, { user: updated, message: 'Permissões atualizadas' });
+    }
+
+    return sendJson(res, 404, { error: 'Rota API não encontrada' });
+  } catch (err) {
+    handleError(res, err);
+  }
+}

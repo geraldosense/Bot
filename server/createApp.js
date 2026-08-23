@@ -1,11 +1,10 @@
 export const IS_VERCEL = !!process.env.VERCEL;
 
-/** Entrada única — Vercel usa handlers dedicados; Render/local usa servidor completo. */
+/** Vercel usa handlers dedicados em /api; Render/local usa servidor Node completo. */
 export async function createApp(options = {}) {
   const vercel = options.vercel ?? IS_VERCEL;
   if (vercel) {
-    const { createVercelAdminApp } = await import('./createVercelAdminApp.js');
-    return createVercelAdminApp();
+    throw new Error('createApp({ vercel: true }) não suportado — usa handlers /api/*');
   }
   const { createNodeApp } = await import('./createNodeApp.js');
   return createNodeApp();
