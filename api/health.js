@@ -20,7 +20,12 @@ export default async function healthHandler(_req, res) {
       usersTable: db?.ping?.ok ?? null,
       userCount: db?.userCount ?? null,
       casino: casino?.active
-        ? { ok: casino.active.ok, source: casino.active.source, url: casino.active.url }
+        ? {
+            ok: casino.active.ok,
+            source: casino.active.source,
+            url: casino.active.url,
+            rounds: casino.active.rounds,
+          }
         : { ok: false },
       setupHint: db?.setupHint || (!casinoOk ? 'Casino feed sem rounds — verifica CASINO_SUPABASE_URL' : null),
     }),
