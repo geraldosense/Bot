@@ -1,6 +1,5 @@
 import serverless from 'serverless-http';
-import { createVercelAdminApp } from '../server/createVercelAdminApp.js';
-import { sendJson } from '../server/vercelHttp.js';
+import { createVercelAdminApp } from '../../server/createVercelAdminApp.js';
 
 export const config = { maxDuration: 10 };
 
@@ -13,18 +12,14 @@ function getHandler() {
   return handlerPromise;
 }
 
-/** Rotas /api/admin/* */
-export default async function adminHandler(req, res) {
-  const path = req.url?.split('?')[0] || '';
-  if (!path.startsWith('/api/admin')) {
-    return sendJson(res, 404, { error: 'Rota API não encontrada' });
-  }
-
+export default async function adminCatchAll(req, res) {
   try {
     const handler = await getHandler();
     return await handler(req, res);
   } catch (err) {
     console.error('[vercel] admin error:', err);
-    sendJson(res, 500, { error: err.message || 'Erro interno' });
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ error: err.message || 'Erro interno' }));
   }
 }
