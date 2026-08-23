@@ -53,6 +53,7 @@ export function useWebSocket(options = {}) {
   const { token, isVip } = useAuth();
   const wsRef = useRef(null);
   const scoreboardRef = useRef(normalizeScoreboard());
+  const lastOkRef = useRef(0);
   const [connected, setConnected] = useState(false);
   const [snapshot, setSnapshot] = useState({
     state: 'idle',
@@ -114,13 +115,16 @@ export function useWebSocket(options = {}) {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
+        if (Date.now() - lastOkRef.current < 20000) return;
         setConnected(false);
         return;
       }
       const data = await res.json();
+      lastOkRef.current = Date.now();
       setConnected(true);
       applySnapshot(data);
     } catch {
+      if (Date.now() - lastOkRef.current < 20000) return;
       setConnected(false);
     }
   }, [token, isVip, applySnapshot]);

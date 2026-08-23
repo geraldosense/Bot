@@ -2,7 +2,7 @@ import { normalizeOutcome, OUTCOMES } from './analyzer.js';
 import { dayStartIso } from './dayKey.js';
 import { calcWinRate } from './playResult.js';
 import { resolveSignalBet, reconcileSignalResult } from './signalBet.js';
-import { CASINO_SUPABASE_URL, casinoHeaders } from './casinoSupabase.js';
+import { casinoFetch, resolveCasinoConfig } from './casinoSupabase.js';
 import {
   isPartialScoreboardSignal,
   isRobotHistorySignal,
@@ -24,17 +24,14 @@ const SINAL_CONTEXT_SELECT =
 const HISTORY_PAGE_SIZE = 200;
 
 /** Paginação Supabase — busca todas as páginas */
-async function fetchAllSupabaseRows(baseUrl, { pageSize = HISTORY_PAGE_SIZE, timeoutMs = 20000 } = {}) {
+async function fetchAllSupabaseRows(basePath, { pageSize = HISTORY_PAGE_SIZE, timeoutMs = 20000 } = {}) {
   const rows = [];
   let offset = 0;
 
   while (true) {
-    const sep = baseUrl.includes('?') ? '&' : '?';
-    const url = `${baseUrl}${sep}limit=${pageSize}&offset=${offset}`;
-    const res = await fetch(url, {
-      headers: casinoHeaders(),
-      signal: AbortSignal.timeout(casinoTimeoutMs(timeoutMs)),
-    });
+    const sep = basePath.includes('?') ? '&' : '?';
+    const path = `${basePath}${sep}limit=${pageSize}&offset=${offset}`;
+    const res = await casinoFetch(path, { timeoutMs: casinoTimeoutMs(timeoutMs) });
 
     if (!res.ok) {
       const body = await res.text().catch(() => '');
@@ -54,8 +51,11 @@ async function fetchAllSupabaseRows(baseUrl, { pageSize = HISTORY_PAGE_SIZE, tim
 
 export async function fetchCasinoRounds(gameId = GAME_ID, limit = 200) {
   try {
-    const url = `${CASINO_SUPABASE_URL}/rest/v1/bac_bo_rounds?select=id,outcome,multiplier,round_timestamp,game_id&game_id=eq.${gameId}&order=round_timestamp.desc&limit=${limit}`;
-    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(casinoTimeoutMs()) });
+    await resolveCasinoConfig();
+    const path =
+      `/rest/v1/bac_bo_rounds?select=id,outcome,multiplier,round_timestamp,game_id` +
+      `&game_id=eq.${gameId}&order=round_timestamp.desc&limit=${limit}`;
+    const res = await casinoFetch(path);
     if (!res.ok) return [];
     const data = await res.json();
     return data
@@ -77,8 +77,9 @@ export async function fetchCasinoRounds(gameId = GAME_ID, limit = 200) {
 
 export async function fetchLatestCasinoSignal(gameId = GAME_ID) {
   try {
-    const url = `${CASINO_SUPABASE_URL}/rest/v1/sinais?jogo=eq.${gameId}&order=criado_em.desc&limit=1`;
-    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(casinoTimeoutMs()) });
+    await resolveCasinoConfig();
+    const path = `/rest/v1/sinais?jogo=eq.${gameId}&order=criado_em.desc&limit=1`;
+    const res = await casinoFetch(path);
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.length) return null;
@@ -92,12 +93,13 @@ export async function fetchLatestCasinoSignal(gameId = GAME_ID) {
 /** Placar diário — último sinal com scoreboard_green preenchido pela IA */
 export async function fetchCasinoScoreboard(gameId = GAME_ID) {
   try {
-    const url =
-      `${CASINO_SUPABASE_URL}/rest/v1/sinais?jogo=eq.${gameId}` +
+    await resolveCasinoConfig();
+    const path =
+      `/rest/v1/sinais?jogo=eq.${gameId}` +
       `&scoreboard_green=gt.0&order=criado_em.desc&limit=1` +
       `&select=scoreboard_green,scoreboard_red,win_rate,criado_em`;
 
-    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(casinoTimeoutMs()) });
+    const res = await casinoFetch(path);
     if (!res.ok) return null;
 
     const data = await res.json();
@@ -119,8 +121,9 @@ export async function fetchTodayResultSignals(gameId = GAME_ID) {
 /** Todos os resultados do dia — paginado, colunas válidas do Supabase */
 export async function fetchTodayHistoryBundle(gameId = GAME_ID) {
   try {
+    await resolveCasinoConfig();
     const iso = dayStartIso();
-    const base = `${CASINO_SUPABASE_URL}/rest/v1/sinais?jogo=eq.${gameId}&criado_em=gte.${encodeURIComponent(iso)}`;
+    const base = `/rest/v1/sinais?jogo=eq.${gameId}&criado_em=gte.${encodeURIComponent(iso)}`;
 
     const [resultRows, contextRows] = await Promise.all([
       fetchAllSupabaseRows(
@@ -273,18 +276,18 @@ export function shouldShowMonitoring(signal) {
 /** Versão rápida para Vercel Hobby (10s) — uma página, sem paginação completa */
 export async function fetchTodayHistoryBundleLight(gameId = GAME_ID, limit = 80) {
   try {
+    await resolveCasinoConfig();
     const iso = dayStartIso();
-    const base = `${CASINO_SUPABASE_URL}/rest/v1/sinais?jogo=eq.${gameId}&criado_em=gte.${encodeURIComponent(iso)}`;
-    const timeout = { signal: AbortSignal.timeout(casinoTimeoutMs(4000)) };
+    const base = `/rest/v1/sinais?jogo=eq.${gameId}&criado_em=gte.${encodeURIComponent(iso)}`;
 
     const [resultRes, contextRes] = await Promise.all([
-      fetch(
+      casinoFetch(
         `${base}&signal_status=eq.result&order=criado_em.desc&limit=${limit}&select=${SINAL_RESULT_SELECT}`,
-        { headers: casinoHeaders(), ...timeout },
+        { timeoutMs: 4000 },
       ),
-      fetch(
+      casinoFetch(
         `${base}&signal_status=in.(result,confirmed,gale_update)&order=criado_em.desc&limit=${limit}&select=${SINAL_CONTEXT_SELECT}`,
-        { headers: casinoHeaders(), ...timeout },
+        { timeoutMs: 4000 },
       ),
     ]);
 
@@ -328,36 +331,20 @@ export class CasinoDataProvider {
     const light = options.light || process.env.VERCEL;
     const roundLimit = light ? 80 : 200;
 
-    const [rounds, signal, scoreboard, historyBundle] = await Promise.all([
+    await resolveCasinoConfig();
+
+    const [rounds, signal] = await Promise.all([
       fetchCasinoRounds(this.gameId, roundLimit),
       fetchLatestCasinoSignal(this.gameId),
+    ]);
+
+    this.applyRounds(rounds);
+
+    const [scoreboard, historyBundle] = await Promise.all([
       fetchCasinoScoreboard(this.gameId),
       light ? fetchTodayHistoryBundleLight(this.gameId) : fetchTodayHistoryBundle(this.gameId),
     ]);
 
-    const todayResults = historyBundle.results;
-
-    if (rounds.length > 0) {
-      this.connected = true;
-      const newRounds = [];
-
-      for (const r of [...rounds].reverse()) {
-        if (!this.seenRoundIds.has(r.id)) {
-          this.seenRoundIds.add(r.id);
-          newRounds.push(r);
-        }
-      }
-
-      this.onRounds(rounds, {
-        newRounds: this.initialized ? newRounds : [],
-        initial: !this.initialized,
-      });
-      this.initialized = true;
-    } else {
-      this.connected = false;
-    }
-
-    // Placar ANTES do sinal — evita flash de valores parciais (2/1/67)
     this.onSyncScoreboard?.({
       casinoScoreboard: scoreboard,
       todayResults: historyBundle.results,
@@ -377,5 +364,27 @@ export class CasinoDataProvider {
       source: 'evolution_casino',
       monitoring: shouldShowMonitoring(signal),
     });
+  }
+
+  applyRounds(rounds) {
+    if (rounds.length > 0) {
+      this.connected = true;
+      const newRounds = [];
+
+      for (const r of [...rounds].reverse()) {
+        if (!this.seenRoundIds.has(r.id)) {
+          this.seenRoundIds.add(r.id);
+          newRounds.push(r);
+        }
+      }
+
+      this.onRounds(rounds, {
+        newRounds: this.initialized ? newRounds : [],
+        initial: !this.initialized,
+      });
+      this.initialized = true;
+    } else {
+      this.connected = false;
+    }
   }
 }
