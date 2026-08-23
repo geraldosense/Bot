@@ -38,11 +38,6 @@ function scheduleBootstrap() {
 }
 
 export async function runVipSync() {
-  const now = Date.now();
-  if (lastSnapshot && now - lastSyncAt < 1000) {
-    return lastSnapshot;
-  }
-
   const { engine, casino } = await getVipRuntime();
   scheduleBootstrap();
 

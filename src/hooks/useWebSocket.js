@@ -97,20 +97,16 @@ export function useWebSocket(options = {}) {
 
   const applySnapshot = useCallback(
     (data) => {
-      const liveSignal = data.rawSignal ?? data.signal;
-      const isLiveEntry = ['confirmed', 'gale_update', 'result'].includes(liveSignal?.signal_status);
-      const effectiveMonitoring = isLiveEntry ? false : data.monitoring;
-
       setSnapshot((prev) => ({
         ...data,
-        signal: effectiveMonitoring ? null : data.signal ?? liveSignal,
-        rawSignal: liveSignal,
-        monitoring: effectiveMonitoring,
+        signal: data.monitoring ? null : (data.signal ?? data.rawSignal),
+        rawSignal: data.rawSignal ?? data.signal,
         history: normalizeHistoryList(data.history || []),
         scoreboard: applyScoreboard(data.scoreboard),
         gameId: GAME_ID,
       }));
 
+      const liveSignal = data.rawSignal ?? data.signal;
       if (data.playResult?.signal?.id) {
         onPlayResultRef.current?.(data.playResult);
       } else if (liveSignal?.signal_status === 'result') {

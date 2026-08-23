@@ -24,13 +24,9 @@ export default function BacBo() {
     return () => clearInterval(timer);
   }, [connected, refreshHistory]);
 
-  const liveSignal = snapshot.rawSignal ?? snapshot.signal;
-  const activePhase = liveSignal?.signal_status;
-  const isLiveEntry = ['confirmed', 'gale_update', 'result'].includes(activePhase);
-  const activeSignal = liveSignal;
+  const activeSignal = snapshot.monitoring ? null : (snapshot.rawSignal ?? snapshot.signal);
   const showMonitoring =
-    !isLiveEntry &&
-    (snapshot.monitoring || isMonitoringAnalysis(liveSignal, snapshot.monitoring));
+    snapshot.monitoring || isMonitoringAnalysis(snapshot.rawSignal ?? snapshot.signal, snapshot.monitoring);
 
   return (
     <div

@@ -77,6 +77,67 @@ export async function fetchCasinoRounds(gameId = GAME_ID, limit = 200) {
   }
 }
 
+const RESULT_WINDOW_MS = 22000;
+
+function signalTime(signal) {
+  return new Date(signal?.created_date || signal?.criado_em || 0).getTime();
+}
+
+function hasNewerStatus(signal, context, status) {
+  const t = signalTime(signal);
+  return context.some((s) => s.signal_status === status && signalTime(s) > t);
+}
+
+function enrichActiveSignal(active, context) {
+  if (!active) return null;
+  if (['gale_update', 'result'].includes(active.signal_status) && !resolveEntryBet(active)) {
+    return attachLockedEntryBet(active, context);
+  }
+  return active;
+}
+
+/**
+ * Escolhe o sinal activo pelo topo do feed (mais recente).
+ * Nunca reutiliza confirmed/gale antigos se já existir analyzing mais novo (= novo ciclo).
+ */
+export function pickActiveLiveSignal(context) {
+  if (!context?.length) return null;
+
+  const newest = context[0];
+  const now = Date.now();
+
+  if (newest.signal_status === 'analyzing') {
+    return newest;
+  }
+
+  if (newest.signal_status === 'result') {
+    const ageMs = now - signalTime(newest);
+    if (ageMs <= RESULT_WINDOW_MS) {
+      return enrichActiveSignal(newest, context);
+    }
+    const analyzing = context.find(
+      (s) => s.signal_status === 'analyzing' && signalTime(s) > signalTime(newest),
+    );
+    return analyzing || null;
+  }
+
+  if (newest.signal_status === 'gale_update') {
+    if (hasNewerStatus(newest, context, 'analyzing')) {
+      return context.find((s) => s.signal_status === 'analyzing') || null;
+    }
+    return enrichActiveSignal(newest, context);
+  }
+
+  if (newest.signal_status === 'confirmed') {
+    if (hasNewerStatus(newest, context, 'analyzing')) {
+      return context.find((s) => s.signal_status === 'analyzing') || null;
+    }
+    return newest;
+  }
+
+  return null;
+}
+
 function parseBetFromRawText(raw) {
   if (!raw) return null;
   const text = String(raw);
@@ -89,7 +150,7 @@ function parseBetFromRawText(raw) {
   return null;
 }
 
-/** Feed ao vivo — mesmo Supabase que moneytix01 / geratips (1 linha por fase, ids diferentes) */
+/** Feed ao vivo — mesmo Supabase que moneytix01 / geratips */
 export async function fetchLatestCasinoSignal(gameId = GAME_ID, scanLimit = 25) {
   try {
     await resolveCasinoConfig();
@@ -106,45 +167,7 @@ export async function fetchLatestCasinoSignal(gameId = GAME_ID, scanLimit = 25) 
       if (mapped) context.push(mapped);
     }
 
-    let active = null;
-
-    // 1 — entrada activa ou gale (cor visível)
-    for (const mapped of context) {
-      if (['confirmed', 'gale_update'].includes(mapped.signal_status)) {
-        active = mapped;
-        break;
-      }
-    }
-
-    // 2 — resultado recente confirmado pelo casino (ACERTOU/PERDEU)
-    if (!active) {
-      for (const mapped of context) {
-        if (mapped.signal_status !== 'result') continue;
-        const ageMs = Date.now() - new Date(mapped.created_date).getTime();
-        if (ageMs <= 20000) {
-          active = mapped;
-          break;
-        }
-      }
-    }
-
-    // 3 — analisando mesa
-    if (!active) {
-      for (const mapped of context) {
-        if (mapped.signal_status === 'analyzing') {
-          active = mapped;
-          break;
-        }
-      }
-    }
-
-    if (!active) return { signal: null, context };
-
-    // Gale/resulto vêm sem bet_recommendation — herdam cor do confirmed anterior (como moneytix)
-    if (['gale_update', 'result'].includes(active.signal_status) && !resolveEntryBet(active)) {
-      active = attachLockedEntryBet(active, context);
-    }
-
+    const active = pickActiveLiveSignal(context);
     return { signal: active, context };
   } catch (err) {
     console.error('[casino] Erro ao buscar sinal:', err.message);

@@ -238,9 +238,7 @@ export class SignalEngine {
 
   setCasinoSignal(signal, meta = {}) {
     if (!signal) {
-      if (shouldShowMonitoring(this.currentSignal)) {
-        this.currentSignal = null;
-      }
+      this.currentSignal = null;
       this.emitState();
       return;
     }
@@ -251,6 +249,10 @@ export class SignalEngine {
 
     const prev = this.currentSignal;
     const samePlay = prev && String(prev.id) === String(signal.id);
+
+    if (signal.signal_status === 'analyzing') {
+      scoreboardStore.consumePendingEntry();
+    }
 
     if (signal.signal_status === 'confirmed' && !samePlay) {
       scoreboardStore.consumePendingEntry();
@@ -357,9 +359,6 @@ export class SignalEngine {
 
   getSnapshot() {
     const monitoring = shouldShowMonitoring(this.currentSignal);
-    const activePhases = ['confirmed', 'gale_update', 'result'];
-    const forceShow = activePhases.includes(this.currentSignal?.signal_status);
-    const effectiveMonitoring = forceShow ? false : monitoring;
 
     let playResult = null;
     if (this.currentSignal?.signal_status === 'result') {
@@ -374,10 +373,10 @@ export class SignalEngine {
     }
 
     return {
-      state: this.resolveState(effectiveMonitoring),
-      signal: effectiveMonitoring ? null : this.currentSignal,
+      state: this.resolveState(monitoring),
+      signal: monitoring ? null : this.currentSignal,
       rawSignal: this.currentSignal,
-      monitoring: effectiveMonitoring,
+      monitoring,
       playResult,
       rounds: this.rounds.slice(0, 200),
       history: this.signalHistory,
