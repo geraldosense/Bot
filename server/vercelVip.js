@@ -27,8 +27,7 @@ async function ensureVipData() {
   if (!dataReady) {
     dataReady = (async () => {
       const { engine } = await getVipRuntime();
-      await senseSpotStore.init();
-      await engine.bootstrapHistory();
+      await Promise.all([senseSpotStore.init(), engine.bootstrapHistory()]);
     })();
   }
   return dataReady;

@@ -11,6 +11,10 @@ import {
 
 const GAME_ID = process.env.BACBO_GAME_ID || 'bac_bo';
 
+function casinoTimeoutMs(preferred = 12000) {
+  return process.env.VERCEL ? Math.min(preferred, 4500) : preferred;
+}
+
 const SINAL_RESULT_SELECT =
   'id,signal_status,result,result_value,bet_recommendation,bet_safe,current_gale,gales,tie_protection,criado_em,sequence,entry_condition,raw_text,scoreboard_green,scoreboard_red,win_rate';
 
@@ -29,7 +33,7 @@ async function fetchAllSupabaseRows(baseUrl, { pageSize = HISTORY_PAGE_SIZE, tim
     const url = `${baseUrl}${sep}limit=${pageSize}&offset=${offset}`;
     const res = await fetch(url, {
       headers: casinoHeaders(),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(casinoTimeoutMs(timeoutMs)),
     });
 
     if (!res.ok) {
@@ -51,7 +55,7 @@ async function fetchAllSupabaseRows(baseUrl, { pageSize = HISTORY_PAGE_SIZE, tim
 export async function fetchCasinoRounds(gameId = GAME_ID, limit = 200) {
   try {
     const url = `${CASINO_SUPABASE_URL}/rest/v1/bac_bo_rounds?select=id,outcome,multiplier,round_timestamp,game_id&game_id=eq.${gameId}&order=round_timestamp.desc&limit=${limit}`;
-    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(12000) });
+    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(casinoTimeoutMs()) });
     if (!res.ok) return [];
     const data = await res.json();
     return data
@@ -74,7 +78,7 @@ export async function fetchCasinoRounds(gameId = GAME_ID, limit = 200) {
 export async function fetchLatestCasinoSignal(gameId = GAME_ID) {
   try {
     const url = `${CASINO_SUPABASE_URL}/rest/v1/sinais?jogo=eq.${gameId}&order=criado_em.desc&limit=1`;
-    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(12000) });
+    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(casinoTimeoutMs()) });
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.length) return null;
@@ -93,7 +97,7 @@ export async function fetchCasinoScoreboard(gameId = GAME_ID) {
       `&scoreboard_green=gt.0&order=criado_em.desc&limit=1` +
       `&select=scoreboard_green,scoreboard_red,win_rate,criado_em`;
 
-    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(12000) });
+    const res = await fetch(url, { headers: casinoHeaders(), signal: AbortSignal.timeout(casinoTimeoutMs()) });
     if (!res.ok) return null;
 
     const data = await res.json();
@@ -271,7 +275,7 @@ export async function fetchTodayHistoryBundleLight(gameId = GAME_ID, limit = 80)
   try {
     const iso = dayStartIso();
     const base = `${CASINO_SUPABASE_URL}/rest/v1/sinais?jogo=eq.${gameId}&criado_em=gte.${encodeURIComponent(iso)}`;
-    const timeout = { signal: AbortSignal.timeout(process.env.VERCEL ? 4000 : 12000) };
+    const timeout = { signal: AbortSignal.timeout(casinoTimeoutMs(4000)) };
 
     const [resultRes, contextRes] = await Promise.all([
       fetch(

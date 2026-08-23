@@ -1,5 +1,5 @@
 import serverless from 'serverless-http';
-import { createVercelApp } from '../server/createVercelApp.js';
+import { createVercelAdminApp } from '../server/createVercelAdminApp.js';
 import { sendJson } from '../server/vercelHttp.js';
 
 export const config = { maxDuration: 10 };
@@ -8,12 +8,12 @@ let handlerPromise = null;
 
 function getHandler() {
   if (!handlerPromise) {
-    handlerPromise = createVercelApp().then(({ app }) => serverless(app, { binary: false }));
+    handlerPromise = createVercelAdminApp().then(({ app }) => serverless(app, { binary: false }));
   }
   return handlerPromise;
 }
 
-/** Rotas /api/admin/* — resto da API tem ficheiros dedicados */
+/** Rotas /api/admin/* */
 export default async function adminHandler(req, res) {
   const path = req.url?.split('?')[0] || '';
   if (!path.startsWith('/api/admin')) {

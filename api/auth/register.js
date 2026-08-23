@@ -22,8 +22,12 @@ export default async function registerHandler(req, res) {
     }
 
     const user = await createUser({ email, password, name });
-    await recordLogin(user.id);
-    const fresh = sanitizeUser(user);
+    let fresh = sanitizeUser(user);
+    try {
+      fresh = sanitizeUser((await recordLogin(user.id)) || fresh);
+    } catch {
+      /* mantém user criado */
+    }
     const token = signToken(fresh);
     return sendJson(res, 200, {
       token,
