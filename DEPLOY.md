@@ -1,32 +1,69 @@
 # Publicar o Sense Bot na Vercel (paridade com Render)
 
-Um único URL serve **site + API + robô IA**. Contas e histórico ficam no **Supabase** (como no Render).
+Um único URL serve **site + API + robô IA**. Contas e histórico ficam no **Supabase**.
 
 ---
 
-## Deploy na Vercel
+## Passo 1 — SQL no Supabase (obrigatório, uma vez)
 
-1. **GitHub** — repo `geraldosense/Bot`
-2. **Vercel** → Import project → lê `vercel.json` automaticamente
-3. **Variáveis de ambiente** (obrigatórias):
+1. Abre [Supabase SQL Editor](https://supabase.com/dashboard/project/btyescbddoopbbuacyhd/sql/new)
+2. Cola todo o conteúdo de `supabase/sense_bot_users.sql`
+3. Clica **Run**
+
+Isto cria:
+- `sense_bot_users` — contas (login, VIP, admin)
+- `sense_spot_plays` — histórico do robô SenseSpot
+
+**Sem este passo as contas não aparecem** — a Vercel não usa ficheiros locais.
+
+---
+
+## Passo 2 — Variáveis na Vercel
+
+Vercel → Project → Settings → Environment Variables:
 
 | Variável | Valor |
 |----------|--------|
 | `JWT_SECRET` | string longa aleatória |
-| `SUPER_ADMIN_EMAIL` | email admin |
-| `SUPER_ADMIN_PASSWORD` | password admin |
-| `SUPABASE_URL` | URL Supabase |
-| `SUPABASE_SERVICE_ROLE_KEY` | chave **service_role** |
-| `CASINO_SUPABASE_URL` | URL casino (pode ser igual) |
-| `SUPABASE_KEY` | chave anon/public casino |
+| `SUPER_ADMIN_EMAIL` | email proprietário |
+| `SUPER_ADMIN_PASSWORD` | password proprietário |
+| `SUPABASE_URL` | `https://btyescbddoopbbuacyhd.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | chave **service_role** (secret) |
+| `CASINO_SUPABASE_URL` | igual ao SUPABASE_URL |
+| `SUPABASE_KEY` | chave **anon/publishable** (casino) |
 | `BACBO_GAME_ID` | `bac_bo` |
 | `VITE_SIGNAL_MODE` | `poll` |
 
-4. **SQL Supabase** (uma vez):
-   - `supabase/sense_bot_users.sql`
-   - `supabase/sense_spot_plays.sql`
+**Importante:** `SUPABASE_SERVICE_ROLE_KEY` ≠ `SUPABASE_KEY`. A service_role é secret; a anon é para o casino.
 
-5. Push para `main` → deploy automático
+---
+
+## Passo 3 — Deploy
+
+Push para `main` → deploy automático.
+
+Verificar:
+```bash
+curl https://bot-38bw.vercel.app/api/health
+curl https://bot-38bw.vercel.app/api/db-status
+```
+
+Resposta esperada:
+```json
+{ "status": "ok", "storage": "supabase", "usersTable": true, "userCount": 15 }
+```
+
+Se `usersTable: false` → falta correr o SQL ou a service_role está errada.
+
+---
+
+## Passo 4 — Importar contas antigas (opcional)
+
+Se tinhas contas num ficheiro local `server/data/users.json`:
+
+```bash
+npm run db:import
+```
 
 ---
 
@@ -34,28 +71,19 @@ Um único URL serve **site + API + robô IA**. Contas e histórico ficam no **Su
 
 | Funcionalidade | Render | Vercel |
 |----------------|--------|--------|
-| Login / registo / contas | Supabase | Supabase (mesmas contas) |
-| Painel VIP + Bac Bo | ✓ | ✓ |
-| Sinais ao vivo | WebSocket | Polling 3 s |
-| Histórico SenseSpot | ✓ | ✓ |
-| Admin (VIP, membros) | ✓ | ✓ |
-| Utilizadores IA activos (WS) | Tempo real | Via presença/login |
+| Contas Supabase | ✓ | ✓ (mesma tabela) |
+| Robô Bac Bo | WebSocket | Polling 3 s |
+| Proprietário vê online | WS + presença | Presença (`lastSeenAt`) |
+| IA activa no admin | Tempo real WS | VIP com actividade nos últimos 90 s |
 
 ---
 
-## Notas
-
-- **Contas antigas** continuam no Supabase — login com o mesmo email/password
-- Plano Vercel Hobby: funções até **10 s** (suficiente com sync optimizado)
-- Sem `SUPABASE_SERVICE_ROLE_KEY` → contas não persistem (obrigatório)
-
----
-
-## Local (desenvolvimento)
+## Local
 
 ```bash
+cp .env.example .env
+# preenche SUPABASE_SERVICE_ROLE_KEY
 npm install
+npm run db:setup
 npm run dev
 ```
-
-Render/local usam WebSocket; Vercel usa `VITE_SIGNAL_MODE=poll` em produção.

@@ -16,10 +16,7 @@ const TABLE = 'sense_spot_plays';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SERVICE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.SUPABASE_SERVICE_KEY ||
-  process.env.SUPABASE_KEY ||
-  '';
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
 
 function headers(extra = {}) {
   return {
@@ -127,9 +124,10 @@ class SenseSpotStore {
 
   async pingTable() {
     try {
+      const timeout = process.env.VERCEL ? 3500 : 10000;
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/${TABLE}?select=signal_id&limit=1`,
-        { headers: headers(), signal: AbortSignal.timeout(10000) },
+        { headers: headers(), signal: AbortSignal.timeout(timeout) },
       );
       if (res.status === 404 || res.status === 406) return { ok: false, reason: 'table_missing' };
       if (!res.ok) return { ok: false, reason: 'error', detail: await res.text() };

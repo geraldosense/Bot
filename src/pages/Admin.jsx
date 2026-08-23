@@ -451,9 +451,11 @@ export default function Admin() {
           </p>
         )}
 
-        {canManageAccounts && storageMode === 'file' && (
+        {canManageAccounts && (storageMode === 'file' || storageMode === 'unavailable') && (
           <p className="text-amber-300 text-xs bg-amber-500/10 border border-amber-500/25 py-2.5 px-3 rounded-lg">
-            Base de dados temporária — configura Supabase para guardar registos permanentemente.
+            {storageMode === 'unavailable'
+              ? 'Base de dados não ligada — define SUPABASE_SERVICE_ROLE_KEY na Vercel e executa supabase/sense_bot_users.sql no Supabase.'
+              : 'Base de dados temporária — configura Supabase para guardar registos permanentemente.'}
           </p>
         )}
 

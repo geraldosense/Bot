@@ -6,7 +6,7 @@ import {
   hasPermission,
   ROLES,
 } from './auth/index.js';
-import { isManagerOrAbove } from './auth/roleHierarchy.js';
+import { isManagerOrAbove, isVipOrAbove } from './auth/roleHierarchy.js';
 import {
   findById,
   listUsers,
@@ -36,24 +36,39 @@ const emptySessions = {
 function enrichUsersWithActivity(users) {
   const now = Date.now();
   const onlineMs = 5 * 60 * 1000;
+  const iaActiveMs = 90 * 1000;
   return users
     .filter((u) => u.role !== ROLES.SUPER_ADMIN)
     .map((u) => {
       const lastSeenMs = u.lastSeenAt ? new Date(u.lastSeenAt).getTime() : 0;
       const online = lastSeenMs > 0 && now - lastSeenMs <= onlineMs;
+      const usingIa = isVipOrAbove(u) && lastSeenMs > 0 && now - lastSeenMs <= iaActiveMs;
       return {
         ...u,
         activity: {
           online,
-          usingIa: false,
-          iaConnections: 0,
-          iaLastSeen: null,
+          usingIa,
+          iaConnections: usingIa ? 1 : 0,
+          iaLastSeen: usingIa ? u.lastSeenAt : null,
           lastLoginAt: u.lastLoginAt || null,
           lastSeenAt: u.lastSeenAt || null,
         },
       };
     })
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+function listIaActiveFromUsers(users) {
+  return users
+    .filter((u) => u.activity?.usingIa)
+    .map((u) => ({
+      userId: u.id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      connections: 1,
+      lastSeen: u.lastSeenAt,
+    }));
 }
 
 async function getAuthUser(req) {
@@ -106,15 +121,16 @@ export async function handleAdminRequest(req, res) {
       assertManager(user);
       const allUsers = (await listUsers()).map(sanitizeUser);
       const users = enrichUsersWithActivity(allUsers);
+      const iaActive = listIaActiveFromUsers(users);
       return sendJson(res, 200, {
         stats: {
           ...(await getAccountStats()),
           onlineNow: users.filter((u) => u.activity.online).length,
-          iaActiveNow: 0,
-          iaConnections: 0,
+          iaActiveNow: iaActive.length,
+          iaConnections: iaActive.length,
         },
         users,
-        iaActive: [],
+        iaActive,
         storage: getStorageMode(),
       });
     }
@@ -129,7 +145,13 @@ export async function handleAdminRequest(req, res) {
     if (method === 'GET' && path === '/api/admin/active-users') {
       const user = await getAuthUser(req);
       assertPermission(user, 'can_view_active_users');
-      return sendJson(res, 200, { count: 0, users: [], totalConnections: 0 });
+      const allUsers = enrichUsersWithActivity((await listUsers()).map(sanitizeUser));
+      const iaActive = listIaActiveFromUsers(allUsers);
+      return sendJson(res, 200, {
+        count: iaActive.length,
+        users: iaActive,
+        totalConnections: iaActive.length,
+      });
     }
 
     if (method === 'GET' && path === '/api/admin/vip-requests') {

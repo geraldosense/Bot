@@ -44,5 +44,12 @@ export async function requireVipUser(req) {
 
 export function handleError(res, err) {
   console.error('[vercel]', err);
-  sendJson(res, err.status || 500, { error: err.message || 'Erro interno do servidor' });
+  const status = err.status || 500;
+  const payload = { error: err.message || 'Erro interno do servidor' };
+  if (err.code) payload.code = err.code;
+  if (status === 503) {
+    payload.setupHint =
+      'Confirma SUPABASE_SERVICE_ROLE_KEY na Vercel e executa supabase/sense_bot_users.sql no Supabase.';
+  }
+  sendJson(res, status, payload);
 }

@@ -57,7 +57,7 @@ export function AuthProvider({ children }) {
       }).catch(() => {});
     };
     ping();
-    const t = setInterval(ping, 60000);
+    const t = setInterval(ping, 30000);
     return () => clearInterval(t);
   }, [token, user?.id]);
 

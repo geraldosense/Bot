@@ -33,10 +33,26 @@ if (!users?.length) {
   process.exit(0);
 }
 
+function normalizeUser(u) {
+  const perms = u.permissions || {};
+  return {
+    ...u,
+    permissions: {
+      can_request_vip: perms.can_request_vip ?? perms.can_promote_vip ?? false,
+      can_view_active_users: perms.can_view_active_users ?? false,
+      can_manage_admins: perms.can_manage_admins ?? false,
+    },
+    vipRequest: u.vipRequest ?? null,
+    vipRevocationRequest: u.vipRevocationRequest ?? null,
+  };
+}
+
+const normalized = users.map(normalizeUser);
+
 const before = await sbListUsers();
-await sbUpsertUsers(users);
+await sbUpsertUsers(normalized);
 const after = await sbListUsers();
 
-console.log(`Importados ${users.length} utilizador(es).`);
+console.log(`Importados ${normalized.length} utilizador(es).`);
 console.log(`Base de dados: ${before.length} → ${after.length} contas`);
 after.forEach((u) => console.log(`  ✓ ${u.email} (${u.role})`));

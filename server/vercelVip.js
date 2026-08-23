@@ -3,7 +3,7 @@ import { CasinoDataProvider } from './casinoDataProvider.js';
 import { senseSpotStore } from './senseSpotStore.js';
 
 let runtimePromise = null;
-let dataReady = null;
+let bootstrapPromise = null;
 let lastSnapshot = null;
 let lastSyncAt = 0;
 
@@ -23,14 +23,18 @@ export function getVipRuntime() {
   return runtimePromise;
 }
 
-async function ensureVipData() {
-  if (!dataReady) {
-    dataReady = (async () => {
-      const { engine } = await getVipRuntime();
-      await Promise.all([senseSpotStore.init(), engine.bootstrapHistory()]);
-    })();
-  }
-  return dataReady;
+function scheduleBootstrap() {
+  if (bootstrapPromise) return bootstrapPromise;
+  bootstrapPromise = (async () => {
+    const { engine } = await getVipRuntime();
+    await senseSpotStore.init().catch((err) => {
+      console.warn('[vercel-vip] senseSpot init:', err.message);
+    });
+    await engine.bootstrapHistory().catch((err) => {
+      console.warn('[vercel-vip] bootstrap history:', err.message);
+    });
+  })();
+  return bootstrapPromise;
 }
 
 export async function runVipSync() {
@@ -39,8 +43,9 @@ export async function runVipSync() {
     return lastSnapshot;
   }
 
-  await ensureVipData();
   const { engine, casino } = await getVipRuntime();
+  scheduleBootstrap();
+
   await casino.sync({ light: true });
   lastSnapshot = engine.getSnapshot();
   lastSyncAt = Date.now();

@@ -98,8 +98,15 @@ export async function initUserStore() {
   if (ping.ok) {
     storageMode = 'supabase';
     storeReady = true;
-    await migrateFileUsersToSupabase();
+    if (!IS_VERCEL) await migrateFileUsersToSupabase();
     console.log('[auth] Base de dados Supabase activa — contas persistentes');
+    return storageMode;
+  }
+
+  if (IS_VERCEL) {
+    storageMode = 'unavailable';
+    storeReady = true;
+    console.error('[auth] VERCEL: Supabase obrigatório —', ping.reason, ping.detail || '');
     return storageMode;
   }
 
@@ -108,21 +115,28 @@ export async function initUserStore() {
   ensureFileStore();
 
   if (ping.reason === 'table_missing') {
-    console.warn(
-      '[auth] AVISO: Tabela sense_bot_users não existe no Supabase. A usar ficheiro local (dados perdem-se no Render).',
-    );
+    console.warn('[auth] AVISO: Tabela sense_bot_users não existe no Supabase.');
     console.warn('[auth] Executa supabase/sense_bot_users.sql no SQL Editor do Supabase.');
-    console.warn('[auth] Ou corre: npm run db:setup');
   } else if (ping.reason === 'missing_key' || ping.reason === 'invalid_key') {
-    console.warn(
-      '[auth] AVISO: SUPABASE_SERVICE_ROLE_KEY em falta ou inválida. A usar ficheiro local.',
-    );
-    console.warn('[auth] Define a chave service_role no Render → Environment.');
+    console.warn('[auth] AVISO: SUPABASE_SERVICE_ROLE_KEY em falta ou inválida.');
   } else {
     console.warn(`[auth] Supabase indisponível (${ping.reason}) — a usar ficheiro local`);
   }
 
   return storageMode;
+}
+
+function assertSupabaseReady() {
+  if (IS_VERCEL && storageMode !== 'supabase') {
+    const err = new Error(
+      storageMode === 'unavailable'
+        ? 'Base de dados não configurada. Contacta o administrador do site.'
+        : 'Base de dados indisponível.',
+    );
+    err.status = 503;
+    err.code = 'DB_UNAVAILABLE';
+    throw err;
+  }
 }
 
 async function migrateFileUsersToSupabase() {
@@ -195,6 +209,7 @@ export async function seedSuperAdmin() {
 }
 
 async function persistUser(user) {
+  assertSupabaseReady();
   if (storageMode === 'supabase') {
     const found = await sbFindById(user.id);
     if (found) return sbUpdateUser(user.id, user);
@@ -205,6 +220,7 @@ async function persistUser(user) {
 }
 
 async function updateUserRecord(id, patch) {
+  assertSupabaseReady();
   if (storageMode === 'supabase') {
     return sbUpdateUser(id, { ...patch, updatedAt: new Date().toISOString() });
   }
@@ -223,24 +239,28 @@ async function updateUserRecord(id, patch) {
 
 export async function findByEmail(email) {
   await initUserStore();
+  assertSupabaseReady();
   if (storageMode === 'supabase') return sbFindByEmail(email);
   return readFileUsers().find((u) => u.email === email.toLowerCase()) || null;
 }
 
 export async function findById(id) {
   await initUserStore();
+  assertSupabaseReady();
   if (storageMode === 'supabase') return sbFindById(id);
   return readFileUsers().find((u) => u.id === id) || null;
 }
 
 export async function listUsers() {
   await initUserStore();
+  assertSupabaseReady();
   if (storageMode === 'supabase') return sbListUsers();
   return readFileUsers();
 }
 
 export async function createUser({ email, password, name }) {
   await initUserStore();
+  assertSupabaseReady();
   if (await findByEmail(email)) throw new Error('Email já registado');
 
   const user = {

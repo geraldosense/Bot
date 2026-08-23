@@ -1,19 +1,25 @@
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://btyescbddoopbbuacyhd.supabase.co';
 
 function resolveServiceKey() {
-  return (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SERVICE_KEY ||
-    process.env.SUPABASE_KEY ||
-    ''
-  );
+  // SUPABASE_KEY é a chave do casino (anon) — nunca usar para contas
+  return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
 }
 
 function isValidServiceKey(key) {
   if (!key) return false;
-  // Nunca usar chave anon/publishable para CRUD de contas
   if (key.startsWith('sb_publishable_')) return false;
   return true;
+}
+
+export function getSupabaseSetupHint(ping) {
+  const reason = ping?.reason || 'unknown';
+  if (reason === 'missing_key' || reason === 'invalid_key') {
+    return 'Define SUPABASE_SERVICE_ROLE_KEY na Vercel (Settings → Environment). Usa a chave service_role do Supabase Dashboard → Settings → API — não uses a chave publishable/anon.';
+  }
+  if (reason === 'table_missing') {
+    return 'Executa supabase/sense_bot_users.sql no Supabase SQL Editor (Dashboard → SQL → New query → Run).';
+  }
+  return `Supabase indisponível (${reason}). Verifica SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY na Vercel.`;
 }
 
 const SUPABASE_SERVICE_KEY = resolveServiceKey();
@@ -37,6 +43,26 @@ export function isSupabaseConfigured() {
   return Boolean(SUPABASE_URL && isValidServiceKey(SUPABASE_SERVICE_KEY));
 }
 
+async function pingOnce(timeoutMs) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=id&limit=1`, {
+    headers: headers(),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (res.status === 404 || res.status === 406) {
+    const body = await res.text().catch(() => '');
+    if (body.includes('PGRST205') || body.includes('Could not find')) {
+      return { ok: false, reason: 'table_missing' };
+    }
+    return { ok: false, reason: 'table_missing' };
+  }
+  if (!res.ok) {
+    const text = await res.text();
+    return { ok: false, reason: 'error', detail: text.slice(0, 200) };
+  }
+  return { ok: true };
+}
+
 export async function pingUsersTable() {
   if (!SUPABASE_URL) return { ok: false, reason: 'missing_url' };
   if (!SUPABASE_SERVICE_KEY) return { ok: false, reason: 'missing_key' };
@@ -44,25 +70,46 @@ export async function pingUsersTable() {
     return { ok: false, reason: 'invalid_key', detail: 'Use service_role, not publishable/anon' };
   }
 
-  const timeoutMs = fetchTimeout(2500);
+  const timeoutMs = fetchTimeout(5000);
+  const attempts = process.env.VERCEL ? 2 : 1;
 
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/${TABLE}?select=id&limit=1`,
-      { headers: headers(), signal: AbortSignal.timeout(timeoutMs) },
-    );
-
-    if (res.status === 404 || res.status === 406) {
-      return { ok: false, reason: 'table_missing' };
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      const result = await pingOnce(timeoutMs);
+      if (result.ok || result.reason !== 'network') return result;
+    } catch (err) {
+      if (i === attempts - 1) {
+        return { ok: false, reason: 'network', detail: err.message };
+      }
     }
-    if (!res.ok) {
-      const text = await res.text();
-      return { ok: false, reason: 'error', detail: text.slice(0, 200) };
-    }
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, reason: 'network', detail: err.message };
   }
+
+  return { ok: false, reason: 'network', detail: 'timeout' };
+}
+
+export async function getDatabaseStatus() {
+  const ping = await pingUsersTable();
+  let userCount = null;
+  if (ping.ok) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=id`, {
+        headers: { ...headers(), Prefer: 'count=exact' },
+        signal: AbortSignal.timeout(fetchTimeout(8000)),
+      });
+      const range = res.headers.get('content-range') || '';
+      const m = range.match(/\/(\d+)$/);
+      userCount = m ? Number(m[1]) : null;
+    } catch {
+      userCount = null;
+    }
+  }
+  return {
+    configured: isSupabaseConfigured(),
+    ping,
+    userCount,
+    storage: ping.ok ? 'supabase' : process.env.VERCEL ? 'unavailable' : 'file',
+    setupHint: ping.ok ? null : getSupabaseSetupHint(ping),
+  };
 }
 
 function rowToUser(row) {
