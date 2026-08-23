@@ -2,7 +2,7 @@ import { shouldShowMonitoring } from './casinoDataProvider.js';
 import { scoreboardStore } from './scoreboardStore.js';
 import { classifyPlayResult, buildPlayResultAlert, resolveAlertOutcome, MAX_GALES } from './playResult.js';
 import { mergeSignalRecords, resolveEntryBet, reconcileSignalResult } from './signalBet.js';
-import { isRobotHistorySignal, prepareRobotHistorySignal } from './historyUtils.js';
+import { isRobotHistorySignal, prepareRobotHistorySignal, attachLockedEntryBet } from './historyUtils.js';
 import { senseSpotStore } from './senseSpotStore.js';
 
 const MAX_HISTORY = 500;
@@ -74,9 +74,12 @@ export class SignalEngine {
   }
 
   /** Placar externo + ingestão completa das entradas do robô (a cada sync) */
-  syncScoreboardData({ casinoScoreboard, todayResults = [], historyContext = [] }) {
+  syncScoreboardData({ casinoScoreboard, todayResults = [], historyContext = [], liveContext = [] }) {
+    if (liveContext.length) {
+      this.liveContext = [...liveContext, ...this.liveContext].slice(-400);
+    }
     if (todayResults.length || historyContext.length) {
-      this.liveContext = [...historyContext, ...todayResults].slice(-400);
+      this.liveContext = [...historyContext, ...todayResults, ...this.liveContext].slice(-400);
     }
 
     let ingested = { changed: false, total: scoreboardStore.getPlays().length };
@@ -233,13 +236,17 @@ export class SignalEngine {
     }
   }
 
-  setCasinoSignal(signal) {
+  setCasinoSignal(signal, meta = {}) {
     if (!signal) {
       if (shouldShowMonitoring(this.currentSignal)) {
         this.currentSignal = null;
       }
       this.emitState();
       return;
+    }
+
+    if (meta.context?.length) {
+      this.liveContext = [...meta.context, ...this.liveContext].slice(-400);
     }
 
     const prev = this.currentSignal;
@@ -259,21 +266,25 @@ export class SignalEngine {
       signal.entry_bet = signal.bet || resolveEntryBet(signal);
     }
 
-    if (['confirmed', 'gale_update'].includes(signal.signal_status)) {
-      scoreboardStore.recordEntryIntent(signal);
+    // Gale moneytix — nova linha/id; cor vem do confirmed anterior no contexto
+    if (signal.signal_status === 'gale_update') {
+      const ctx = meta.context?.length ? meta.context : this.liveContext;
+      signal = attachLockedEntryBet(signal, ctx);
+
+      if (!resolveEntryBet(signal) && prev?.signal_status === 'confirmed') {
+        signal = {
+          ...signal,
+          entry_bet: prev.entry_bet || prev.bet || resolveEntryBet(prev),
+          bet: prev.bet || prev.entry_bet || resolveEntryBet(prev),
+          bet_recommendation: prev.bet_recommendation || prev.bet_safe || resolveEntryBet(prev),
+          sequence: signal.sequence || prev.sequence,
+          tie_protection: signal.tie_protection ?? prev.tie_protection,
+          gales: signal.gales ?? prev.gales ?? 0,
+        };
+      }
     }
 
-    if (signal.signal_status === 'gale_update' && prev && samePlay) {
-      signal = {
-        ...signal,
-        entry_bet: prev.entry_bet || prev.bet || signal.entry_bet || signal.bet || resolveEntryBet(signal),
-        bet: prev.bet || prev.entry_bet || signal.bet || resolveEntryBet(signal),
-        bet_recommendation: prev.bet_recommendation || signal.bet_recommendation || signal.bet_safe,
-        tie_protection: signal.tie_protection ?? prev.tie_protection,
-        gales: signal.gales ?? prev.gales ?? 0,
-        analysis: signal.analysis || prev.analysis,
-        sequence: signal.sequence || prev.sequence,
-      };
+    if (['confirmed', 'gale_update'].includes(signal.signal_status)) {
       scoreboardStore.recordEntryIntent(signal);
     }
 

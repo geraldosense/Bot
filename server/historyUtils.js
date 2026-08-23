@@ -81,8 +81,10 @@ export function attachLockedEntryBet(signal, contextSignals = []) {
     const ms = new Date(s.created_date || s.criado_em || 0).getTime();
     if (ms >= createdMs) continue;
     if (!s.bet_recommendation && !s.bet_safe && !s.entry_bet && !s.bet) continue;
-    if (ms > bestMs) {
-      bestMs = ms;
+    const isConfirmed = s.signal_status === 'confirmed';
+    const score = ms + (isConfirmed ? 1_000_000 : 0);
+    if (score > bestMs) {
+      bestMs = score;
       priorEntry = s;
     }
   }

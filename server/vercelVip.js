@@ -13,7 +13,7 @@ export function getVipRuntime() {
       const engine = new SignalEngine(() => {});
       const casino = new CasinoDataProvider({
         onRounds: (rounds, meta) => engine.setCasinoRounds(rounds, meta),
-        onSignal: (signal) => engine.setCasinoSignal(signal),
+        onSignal: (signal, meta) => engine.setCasinoSignal(signal, meta),
         onStatus: (status) => engine.setCasinoStatus(status),
         onSyncScoreboard: (data) => engine.syncScoreboardData(data),
       });
@@ -39,7 +39,7 @@ function scheduleBootstrap() {
 
 export async function runVipSync() {
   const now = Date.now();
-  if (lastSnapshot && now - lastSyncAt < 2500) {
+  if (lastSnapshot && now - lastSyncAt < 1000) {
     return lastSnapshot;
   }
 

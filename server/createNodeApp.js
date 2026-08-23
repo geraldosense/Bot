@@ -44,7 +44,7 @@ export async function createNodeApp() {
   const engine = new SignalEngine(broadcast);
   const casino = new CasinoDataProvider({
     onRounds: (rounds, meta) => engine.setCasinoRounds(rounds, meta),
-    onSignal: (signal) => engine.setCasinoSignal(signal),
+    onSignal: (signal, meta) => engine.setCasinoSignal(signal, meta),
     onStatus: (status) => engine.setCasinoStatus(status),
     onSyncScoreboard: (data) => engine.syncScoreboardData(data),
   });

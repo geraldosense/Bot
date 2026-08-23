@@ -7,7 +7,9 @@ import {
   isPartialScoreboardSignal,
   isRobotHistorySignal,
   filterRobotHistorySignals,
+  attachLockedEntryBet,
 } from './historyUtils.js';
+import { resolveEntryBet } from './signalBet.js';
 
 const GAME_ID = process.env.BACBO_GAME_ID || 'bac_bo';
 
@@ -75,36 +77,65 @@ export async function fetchCasinoRounds(gameId = GAME_ID, limit = 200) {
   }
 }
 
-export async function fetchLatestCasinoSignal(gameId = GAME_ID, scanLimit = 20) {
+function parseBetFromRawText(raw) {
+  if (!raw) return null;
+  const text = String(raw);
+  const upper = text.toUpperCase();
+  if (text.includes('🔵') || upper.includes('AZUL') || upper.includes('JOGADOR')) return 'Player';
+  if (text.includes('🔴') || upper.includes('VERMELHO') || upper.includes('BANCA') || upper.includes('CASA')) {
+    return 'Banker';
+  }
+  if (text.includes('🟡') || upper.includes('EMPATE') || upper.includes('TIE')) return 'Tie';
+  return null;
+}
+
+/** Feed ao vivo — mesmo Supabase que moneytix01 / geratips (1 linha por fase, ids diferentes) */
+export async function fetchLatestCasinoSignal(gameId = GAME_ID, scanLimit = 25) {
   try {
     await resolveCasinoConfig();
     const path = `/rest/v1/sinais?jogo=eq.${gameId}&order=criado_em.desc&limit=${scanLimit}`;
     const res = await casinoFetch(path);
-    if (!res.ok) return null;
+    if (!res.ok) return { signal: null, context: [] };
     const data = await res.json();
-    if (!data?.length) return null;
+    if (!data?.length) return { signal: null, context: [] };
 
-    // 1ª passagem — sinal activo (entrada / gale / análise)
+    const context = [];
     for (const row of data) {
+      if (isPartialScoreboardSignal({ raw_message: row.raw_text })) continue;
       const mapped = mapCasinoSignal(row);
-      if (!mapped) continue;
+      if (mapped) context.push(mapped);
+    }
+
+    let active = null;
+    for (const mapped of context) {
       if (['confirmed', 'gale_update', 'analyzing'].includes(mapped.signal_status)) {
-        return mapped;
+        active = mapped;
+        break;
       }
     }
 
-    // 2ª passagem — resultado recente (ecrã de acerto/perda)
-    for (const row of data) {
-      const mapped = mapCasinoSignal(row);
-      if (!mapped || mapped.signal_status !== 'result') continue;
-      const ageMs = Date.now() - new Date(mapped.created_date).getTime();
-      if (ageMs <= 20000) return mapped;
+    if (!active) {
+      for (const mapped of context) {
+        if (mapped.signal_status !== 'result') continue;
+        const ageMs = Date.now() - new Date(mapped.created_date).getTime();
+        if (ageMs <= 20000) {
+          active = mapped;
+          break;
+        }
+      }
     }
 
-    return null;
+    if (!active) return { signal: null, context };
+
+    // Gale/resulto vêm sem bet_recommendation — herdam cor do confirmed anterior (como moneytix)
+    if (['gale_update', 'result'].includes(active.signal_status) && !resolveEntryBet(active)) {
+      active = attachLockedEntryBet(active, context);
+    }
+
+    return { signal: active, context };
   } catch (err) {
     console.error('[casino] Erro ao buscar sinal:', err.message);
-    return null;
+    return { signal: null, context: [] };
   }
 }
 
@@ -208,7 +239,7 @@ function resolveIaConfidence(row, signalStatus, bet) {
 export function mapCasinoSignal(row) {
   if (!row) return null;
 
-  const bet = resolveSignalBet(row);
+  const bet = resolveSignalBet(row) || parseBetFromRawText(row.raw_text);
   const tieProtection =
     row.tie_protection === true ||
     row.tie_protection === 'true' ||
@@ -277,18 +308,17 @@ function parseResultFlag(row) {
   return null;
 }
 
-/** Quando mostrar monitoramento vs sinal activo */
+/** Quando mostrar monitoramento vs sinal activo (alinhado ao ciclo moneytix) */
 export function shouldShowMonitoring(signal) {
   if (!signal) return true;
 
   const ageMs = Date.now() - new Date(signal.created_date).getTime();
 
-  // Analisando mesa — sempre ecrã satélite, sem cor de entrada anterior
   if (signal.signal_status === 'analyzing') return true;
-  if (signal.signal_status === 'confirmed') return ageMs > 180000;
-  if (signal.signal_status === 'result') return ageMs > 20000;
-  if (signal.signal_status === 'gale_update') return ageMs > 180000;
-  return ageMs > 300000;
+  if (signal.signal_status === 'confirmed') return ageMs > 120000;
+  if (signal.signal_status === 'result') return ageMs > 15000;
+  if (signal.signal_status === 'gale_update') return ageMs > 120000;
+  return ageMs > 180000;
 }
 
 /** Versão rápida para Vercel Hobby (10s) — uma página, sem paginação completa */
@@ -353,7 +383,7 @@ export class CasinoDataProvider {
   async start() {
     console.log('[casino] Ligado à mesa Evolution Bac Bo via Supabase');
     await this.sync();
-    this.pollTimer = setInterval(() => this.sync(), 3000);
+    this.pollTimer = setInterval(() => this.sync(), 2000);
   }
 
   stop() {
@@ -366,10 +396,12 @@ export class CasinoDataProvider {
 
     await resolveCasinoConfig();
 
-    const [rounds, signal] = await Promise.all([
+    const [rounds, liveFeed] = await Promise.all([
       fetchCasinoRounds(this.gameId, roundLimit),
       fetchLatestCasinoSignal(this.gameId),
     ]);
+    const signal = liveFeed.signal;
+    const liveContext = liveFeed.context;
 
     this.applyRounds(rounds);
 
@@ -381,7 +413,8 @@ export class CasinoDataProvider {
     this.onSyncScoreboard?.({
       casinoScoreboard: scoreboard,
       todayResults: historyBundle.results,
-      historyContext: historyBundle.context,
+      historyContext: [...liveContext, ...historyBundle.context].slice(0, 400),
+      liveContext,
     });
 
     if (signal) {
@@ -389,7 +422,7 @@ export class CasinoDataProvider {
       const isNewId = signal.id !== this.lastSignalId;
       this.lastSignalFingerprint = fp;
       this.lastSignalId = signal.id;
-      this.onSignal(signal, { isNew: isNewId });
+      this.onSignal(signal, { isNew: isNewId, context: liveContext });
     } else if (this.lastSignalFingerprint) {
       this.lastSignalFingerprint = null;
       this.lastSignalId = null;
