@@ -1,11 +1,11 @@
 import express from 'express';
 import cors from 'cors';
-import { ensureAuthReady, registerAdminRoutes } from './auth/index.js';
+import { registerAdminRoutes } from './auth/index.js';
 import { ActiveSessions } from './auth/activeSessions.js';
 
 let sharedRuntime = null;
 
-/** App leve só para /api/admin/* — não carrega motor casino (evita timeout 10s). */
+/** App leve só para /api/admin/* — sem motor casino, sem middleware global. */
 export async function createVercelAdminApp() {
   if (sharedRuntime) return sharedRuntime;
 
@@ -15,16 +15,6 @@ export async function createVercelAdminApp() {
   app.use(express.json());
 
   const activeSessions = new ActiveSessions();
-
-  app.use(async (req, res, next) => {
-    try {
-      await ensureAuthReady();
-      next();
-    } catch (err) {
-      next(err);
-    }
-  });
-
   registerAdminRoutes(app, activeSessions);
 
   app.all('/api/*', (_req, res) => {
