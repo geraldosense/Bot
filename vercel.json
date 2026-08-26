@@ -11,7 +11,7 @@
   "functions": {
     "api/**/*.js": {
       "maxDuration": 10,
-      "includeFiles": "server/**"
+      "includeFiles": "server/**,shared/**"
     }
   }
 }

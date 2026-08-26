@@ -6,6 +6,9 @@ let runtimePromise = null;
 let bootstrapPromise = null;
 let lastSnapshot = null;
 let lastSyncAt = 0;
+let syncInFlight = null;
+
+const SNAPSHOT_MAX_AGE_MS = Number(process.env.VIP_SNAPSHOT_MAX_AGE_MS) || 1200;
 
 export function getVipRuntime() {
   if (!runtimePromise) {
@@ -38,16 +41,33 @@ function scheduleBootstrap() {
 }
 
 export async function runVipSync() {
-  const { engine, casino } = await getVipRuntime();
-  scheduleBootstrap();
+  if (syncInFlight) return syncInFlight;
 
-  await casino.sync({ light: true });
-  lastSnapshot = engine.getSnapshot();
-  lastSyncAt = Date.now();
-  return lastSnapshot;
+  syncInFlight = (async () => {
+    const { engine, casino } = await getVipRuntime();
+    scheduleBootstrap();
+
+    await casino.sync({ light: true });
+    lastSnapshot = {
+      ...engine.getSnapshot(),
+      syncedAt: new Date().toISOString(),
+    };
+    lastSyncAt = Date.now();
+    return lastSnapshot;
+  })();
+
+  try {
+    return await syncInFlight;
+  } finally {
+    syncInFlight = null;
+  }
 }
 
-export async function getVipSnapshot() {
-  if (lastSnapshot) return lastSnapshot;
-  return runVipSync();
+/** Sempre sincroniza se cache expirou — evita robô preso em fase antiga na Vercel */
+export async function getVipSnapshot({ forceFresh = false } = {}) {
+  const stale = !lastSnapshot || Date.now() - lastSyncAt >= SNAPSHOT_MAX_AGE_MS;
+  if (forceFresh || stale) {
+    return runVipSync();
+  }
+  return lastSnapshot;
 }

@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { isMonitoringAnalysis } from '../utils/bacBoStats';
+import { resolveAlertOutcome } from '../utils/playResult';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useCasinoLiveFeed } from '../hooks/useCasinoLiveFeed';
 import { useResultAlerts } from '../hooks/useResultAlerts';
 import BacBoAIPanel from '../components/BacBoAIPanel';
 import SignalHistory from '../components/SignalHistory';
@@ -17,6 +19,16 @@ export default function BacBo() {
     onSnapshot: handleSnapshot,
   });
 
+  const handleLiveResult = (signal) => {
+    const outcome = resolveAlertOutcome(signal);
+    if (outcome) handlePlayResult({ signal, outcome });
+  };
+
+  const { liveSignal, monitoring: liveMonitoring, connected: liveFeedConnected } = useCasinoLiveFeed({
+    enabled: connected,
+    onResult: handleLiveResult,
+  });
+
   useEffect(() => {
     if (!connected) return;
     refreshHistory();
@@ -24,9 +36,12 @@ export default function BacBo() {
     return () => clearInterval(timer);
   }, [connected, refreshHistory]);
 
-  const activeSignal = snapshot.monitoring ? null : (snapshot.rawSignal ?? snapshot.signal);
+  const rawSignal = liveSignal ?? snapshot.rawSignal ?? snapshot.signal;
+  const monitoring = liveSignal != null ? liveMonitoring : snapshot.monitoring;
+  const activeSignal = monitoring ? null : rawSignal;
   const showMonitoring =
-    snapshot.monitoring || isMonitoringAnalysis(snapshot.rawSignal ?? snapshot.signal, snapshot.monitoring);
+    monitoring || isMonitoringAnalysis(rawSignal, monitoring);
+  const casinoConnected = snapshot.casinoConnected || liveFeedConnected;
 
   return (
     <div
@@ -43,7 +58,7 @@ export default function BacBo() {
           showMonitoring={showMonitoring}
           rounds={snapshot.rounds}
           scoreboard={snapshot.scoreboard}
-          casinoConnected={snapshot.casinoConnected}
+          casinoConnected={casinoConnected}
           wsConnected={connected}
         />
 
@@ -56,7 +71,7 @@ export default function BacBo() {
           defaultExpanded
           showVerMais={false}
           maxHeight={520}
-          live={connected && snapshot.casinoConnected}
+          live={connected && casinoConnected}
         />
       </div>
       <BottomNav />

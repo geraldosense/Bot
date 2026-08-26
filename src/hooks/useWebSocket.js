@@ -242,7 +242,7 @@ export function useWebSocket(options = {}) {
 
     if (USE_POLLING) {
       pollSnapshot();
-      const timer = setInterval(pollSnapshot, 2000);
+      const timer = setInterval(pollSnapshot, 1500);
       return () => clearInterval(timer);
     }
 

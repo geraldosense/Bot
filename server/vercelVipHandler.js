@@ -10,18 +10,19 @@ export async function handleVipRequest(req, res) {
     if (method === 'GET' && path === '/api/snapshot') {
       const user = await requireVipUser(req);
       touchLastSeen(user.id).catch(() => {});
-      const snapshot = await getVipSnapshot();
+      const snapshot = await getVipSnapshot({ forceFresh: true });
       return sendJson(res, 200, snapshot);
     }
 
     if (method === 'GET' && path === '/api/signals') {
       await requireVipUser(req);
-      const snap = await getVipSnapshot();
+      const snap = await getVipSnapshot({ forceFresh: true });
       return sendJson(res, 200, {
         current: snap.signal,
         history: snap.history,
         scoreboard: snap.scoreboard,
         monitoring: snap.monitoring,
+        syncedAt: snap.syncedAt,
       });
     }
 
