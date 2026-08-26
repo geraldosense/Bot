@@ -79,6 +79,7 @@ export default function Admin() {
     canRequestVip,
     canViewActive,
     loading: authLoading,
+    refreshUser,
   } = useAuth();
   const [users, setUsers] = useState([]);
   const [stats, setStats] = useState(null);
@@ -93,6 +94,11 @@ export default function Admin() {
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [storageMode, setStorageMode] = useState(null);
+
+  useEffect(() => {
+    if (authLoading || !token) return;
+    refreshUser?.();
+  }, [authLoading, token, refreshUser]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -187,7 +193,8 @@ export default function Admin() {
         });
       }
     } catch (err) {
-      setLoadError(err.message || 'Erro ao carregar dados do painel');
+      const hint = err.setupHint ? ` ${err.setupHint}` : '';
+      setLoadError((err.message || 'Erro ao carregar dados do painel') + hint);
     } finally {
       setLoading(false);
     }

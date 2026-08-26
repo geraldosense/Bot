@@ -54,10 +54,15 @@ export function AuthProvider({ children }) {
       fetchJson('/api/auth/presence', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
+        timeout: 15000,
+      })
+        .then((data) => {
+          if (data?.user) setUser(data.user);
+        })
+        .catch(() => {});
     };
     ping();
-    const t = setInterval(ping, 30000);
+    const t = setInterval(ping, 20000);
     return () => clearInterval(t);
   }, [token, user?.id]);
 

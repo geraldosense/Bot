@@ -1,12 +1,14 @@
 import { sendJson, getBearerToken, parseBody, handleError } from './vercelHttp.js';
 import {
   ensureAuthReady,
+  ensureAdminSeeded,
   verifyToken,
   sanitizeUser,
   hasPermission,
   ROLES,
 } from './auth/index.js';
 import { isManagerOrAbove, isVipOrAbove } from './auth/roleHierarchy.js';
+import { getDatabaseStatus } from './auth/supabaseClient.js';
 import {
   findById,
   listUsers,
@@ -100,6 +102,13 @@ function assertPermission(user, permission) {
   }
 }
 
+function resolveAdminPath(req) {
+  let path = (req.url || '').split('?')[0];
+  if (path.startsWith('/api/admin')) return path;
+  if (path.startsWith('/')) return `/api/admin${path}`;
+  return `/api/admin/${path}`;
+}
+
 function userIdFrom(path, action) {
   const m = path.match(new RegExp(`^/api/admin/users/([^/]+)${action}$`));
   return m?.[1];
@@ -111,11 +120,35 @@ function idFromPromote(path, prefix) {
 }
 
 export async function handleAdminRequest(req, res) {
-  const path = (req.url || '').split('?')[0];
+  const path = resolveAdminPath(req);
   const method = req.method || 'GET';
   const body = method === 'GET' ? {} : parseBody(req);
 
   try {
+    await ensureAuthReady();
+    await ensureAdminSeeded();
+
+    if (method === 'GET' && path === '/api/admin/status') {
+      const user = await getAuthUser(req);
+      assertManager(user);
+      const db = await getDatabaseStatus();
+      return sendJson(res, 200, {
+        storage: getStorageMode(),
+        db,
+        role: user.role,
+        isOwner: user.role === ROLES.SUPER_ADMIN,
+      });
+    }
+
+    if (getStorageMode() === 'unavailable') {
+      return sendJson(res, 503, {
+        error: 'Base de dados não configurada. Contacta o administrador do site.',
+        code: 'DB_UNAVAILABLE',
+        setupHint:
+          'Define SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY na Vercel (chave service_role, não publishable) e executa supabase/sense_bot_users.sql no Supabase.',
+      });
+    }
+
     if (method === 'GET' && path === '/api/admin/overview') {
       const user = await getAuthUser(req);
       assertManager(user);

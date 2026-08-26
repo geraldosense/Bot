@@ -39,7 +39,18 @@ let adminSeeded = false;
 let storeInitPromise = null;
 
 export function ensureAuthReady() {
-  if (!storeInitPromise) storeInitPromise = initUserStore();
+  if (!storeInitPromise) {
+    storeInitPromise = (async () => {
+      const mode = await initUserStore();
+      try {
+        await seedSuperAdmin();
+        adminSeeded = true;
+      } catch (err) {
+        console.warn('[auth] seedSuperAdmin:', err.message);
+      }
+      return mode;
+    })();
+  }
   return storeInitPromise;
 }
 

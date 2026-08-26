@@ -27,7 +27,7 @@ const SUPABASE_SERVICE_KEY = resolveServiceKey();
 const TABLE = 'sense_bot_users';
 
 function fetchTimeout(preferred = 10000) {
-  return process.env.VERCEL ? Math.min(preferred, 3500) : preferred;
+  return process.env.VERCEL ? Math.min(preferred, 9000) : preferred;
 }
 
 function headers(extra = {}) {

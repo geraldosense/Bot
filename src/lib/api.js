@@ -35,7 +35,10 @@ export async function fetchJson(path, options = {}) {
 
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error || 'Erro no pedido');
+    const err = new Error(data.error || data.setupHint || 'Erro no pedido');
+    err.setupHint = data.setupHint;
+    err.code = data.code;
+    throw err;
   }
   return data;
 }
