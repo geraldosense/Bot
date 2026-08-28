@@ -1,9 +1,9 @@
-import { requireVipUser, sendJson, handleError } from './vercelHttp.js';
+import { requireVipUser, sendJson, handleError, resolveVercelPath } from './vercelHttp.js';
 import { getVipSnapshot, runVipSync } from './vercelVip.js';
 import { touchLastSeen } from './auth/userStore.js';
 
 export async function handleVipRequest(req, res) {
-  const path = (req.url || '').split('?')[0];
+  const path = resolveVercelPath(req, '/api');
   const method = req.method || 'GET';
 
   try {

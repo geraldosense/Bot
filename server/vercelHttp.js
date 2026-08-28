@@ -3,6 +3,27 @@ import { findById } from './auth/userStore.js';
 
 export const config = { maxDuration: 10 };
 
+/** Reconstrói path completo a partir do catch-all Vercel (req.query.path) ou req.url */
+export function resolveVercelPath(req, basePrefix = '') {
+  const base = basePrefix.replace(/\/$/, '');
+  const fromQuery = req.query?.path;
+
+  if (Array.isArray(fromQuery) && fromQuery.length) {
+    return `${base}/${fromQuery.map(decodeURIComponent).join('/')}`.replace(/\/+/g, '/');
+  }
+  if (typeof fromQuery === 'string' && fromQuery) {
+    return `${base}/${decodeURIComponent(fromQuery)}`.replace(/\/+/g, '/');
+  }
+
+  let path = (req.url || '').split('?')[0];
+  if (!path.startsWith('/')) path = `/${path}`;
+  if (base && !path.startsWith(base)) {
+    const trimmed = path.replace(/^\//, '');
+    return trimmed ? `${base}/${trimmed}`.replace(/\/+/g, '/') : base;
+  }
+  return path;
+}
+
 export function sendJson(res, status, data) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');

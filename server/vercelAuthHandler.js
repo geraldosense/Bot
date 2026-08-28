@@ -13,10 +13,10 @@ import {
   createUser,
   touchLastSeen,
 } from './auth/userStore.js';
-import { getBearerToken, sendJson, parseBody, handleError } from './vercelHttp.js';
+import { getBearerToken, sendJson, parseBody, handleError, resolveVercelPath } from './vercelHttp.js';
 
 export async function handleAuthRequest(req, res) {
-  const path = (req.url || '').split('?')[0];
+  const path = resolveVercelPath(req, '/api/auth');
   const method = req.method || 'GET';
 
   try {

@@ -1,4 +1,4 @@
-import { sendJson, getBearerToken, parseBody, handleError } from './vercelHttp.js';
+import { sendJson, getBearerToken, parseBody, handleError, resolveVercelPath } from './vercelHttp.js';
 import {
   ensureAuthReady,
   ensureAdminSeeded,
@@ -99,10 +99,7 @@ function assertPermission(user, permission) {
 }
 
 function resolveAdminPath(req) {
-  let path = (req.url || '').split('?')[0];
-  if (path.startsWith('/api/admin')) return path;
-  if (path.startsWith('/')) return `/api/admin${path}`;
-  return `/api/admin/${path}`;
+  return resolveVercelPath(req, '/api/admin');
 }
 
 function userIdFrom(path, action) {
