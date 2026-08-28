@@ -39,6 +39,30 @@ export function parseBetFromRawText(raw) {
   return null;
 }
 
+/** Cor que saiu na mesa — último emoji ou bloco após GREEN/SAIU (nunca o 1º emoji do raw) */
+export function parseTableOutcomeFromRaw(raw) {
+  if (!raw) return null;
+  const text = String(raw);
+
+  const tagged =
+    text.match(
+      /(?:SAIU|RESULTADO|COR\s+ACERTADA|GREEN|ACERTOU)[:\s—-]*([🔵🔴🟡]|Player|Banker|Tie|AZUL|VERMELHO|VERMELHA|EMPATE|JOGADOR|BANCA)/i,
+    )?.[1] || null;
+  if (tagged) {
+    return mapBetRecommendation(tagged) || parseBetFromRawText(tagged);
+  }
+
+  const emojis = [...text.matchAll(/(🔵|🔴|🟡)/g)];
+  if (emojis.length) {
+    const last = emojis[emojis.length - 1][1];
+    if (last === '🔵') return 'Player';
+    if (last === '🔴') return 'Banker';
+    if (last === '🟡') return 'Tie';
+  }
+
+  return null;
+}
+
 export function resolveEntryBet(signal) {
   if (!signal) return null;
   const candidates = [
@@ -75,22 +99,11 @@ function parseResultFlag(row) {
 }
 
 function parseOutcomeFromRawText(raw) {
-  if (!raw) return null;
-  const text = String(raw);
-  if (text.includes('🔵') || /\(🔵\)/.test(text)) return 'Player';
-  if (text.includes('🔴') || /\(🔴\)/.test(text)) return 'Banker';
-  if (text.includes('🟡') || /\(🟡\)/.test(text)) return 'Tie';
-  return null;
+  return parseTableOutcomeFromRaw(raw);
 }
 
 export function mapCasinoRow(row) {
   if (!row || isPartialScoreboardSignal(row)) return null;
-
-  const bet =
-    resolveEntryBet(row) ||
-    mapBetRecommendation(row.bet_recommendation) ||
-    mapBetRecommendation(row.bet_safe) ||
-    parseBetFromRawText(row.raw_text);
 
   const signalStatus =
     row.signal_status === 'result' || row.signal_status === 'green'
@@ -98,6 +111,19 @@ export function mapCasinoRow(row) {
       : row.signal_status || 'analyzing';
 
   const isAnalyzing = signalStatus === 'analyzing';
+  const isResult = signalStatus === 'result';
+
+  const betFromFields = resolveEntryBet(row);
+  const bet =
+    betFromFields ||
+    (!isResult && !isAnalyzing ? parseBetFromRawText(row.raw_text) : null) ||
+    mapBetRecommendation(row.bet_recommendation) ||
+    mapBetRecommendation(row.bet_safe);
+
+  const tableOutcome =
+    row.result_value ||
+    (isResult ? parseTableOutcomeFromRaw(row.raw_text) : null) ||
+    null;
 
   return {
     id: row.id,
@@ -116,8 +142,8 @@ export function mapCasinoRow(row) {
     gales: Number(row.gales) || 3,
     current_gale: Number(row.current_gale) || 0,
     result: parseResultFlag(row) || (row.signal_status === 'green' ? 'green' : null),
-    result_value: row.result_value || parseOutcomeFromRawText(row.raw_text) || null,
-    actual_outcome: row.result_value || parseOutcomeFromRawText(row.raw_text) || null,
+    result_value: tableOutcome,
+    actual_outcome: tableOutcome,
     scoreboard_green: Number(row.scoreboard_green) || 0,
     scoreboard_red: Number(row.scoreboard_red) || 0,
     win_rate: row.win_rate,

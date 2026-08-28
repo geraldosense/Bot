@@ -35,10 +35,20 @@ export function reconcileHistorySignal(signal) {
 
   if (!result) result = 'loss';
 
+  const isGreen = result === 'green';
+  let actualOutcome = signal.actual_outcome || signal.result_value;
+  if (isGreen && betZone && outcomeZone && betZone !== outcomeZone) {
+    actualOutcome = betZone === 'player' ? 'Player' : betZone === 'banker' ? 'Banker' : 'Tie';
+  }
+
   return {
     ...signal,
     signal_status: 'result',
-    result: result === 'green' ? 'green' : 'loss',
+    result: isGreen ? 'green' : 'loss',
+    actual_outcome: actualOutcome,
+    result_value: isGreen && betZone && outcomeZone && betZone !== outcomeZone
+      ? actualOutcome
+      : signal.result_value || actualOutcome,
   };
 }
 
@@ -78,17 +88,10 @@ export function getRawSequenceDisplay(signal) {
   return signal?.sequence || signal?.entry_condition || '—';
 }
 
-/** "Saiu AZUL/VERMELHO" — parse a partir de sequence/result_value */
+/** "Saiu AZUL/VERMELHO" — só result_value / actual_outcome (nunca sequence) */
 export function parseSaiuLabel(signal) {
   const outcome = getSignalOutcomeColor(signal);
   if (outcome?.label) return outcome.label;
-
-  const seq = String(signal?.sequence || signal?.result_value || '').toUpperCase();
-  if (seq.includes('AZUL') || seq.includes('JOGADOR') || seq.includes('PLAYER')) return 'AZUL';
-  if (seq.includes('VERMELHO') || seq.includes('BANCA') || seq.includes('BANKER') || seq.includes('CASA')) {
-    return 'VERMELHO';
-  }
-  if (seq.includes('EMPATE') || seq.includes('TIE')) return 'EMPATE';
   return null;
 }
 
@@ -219,29 +222,35 @@ export function getSignalBetColor(signal) {
 }
 
 export function getSignalOutcomeColor(signal) {
-  const candidates = [signal?.result_value, signal?.actual_outcome, signal?.raw_message, signal?.raw_text];
-
-  for (const value of candidates) {
+  for (const value of [signal?.result_value, signal?.actual_outcome]) {
     const zone = matchZoneFromText(value);
     if (zone) {
       const config = getColorConfig(zone);
-      return config
-        ? {
-            zone,
-            label: config.bet,
-            casinoLabel: config.casinoLabel,
-            emoji: config.emoji,
-            hex: config.hex,
-          }
-        : null;
+      if (config) {
+        return {
+          zone,
+          label: config.bet,
+          casinoLabel: config.casinoLabel,
+          emoji: config.emoji,
+          hex: config.hex,
+        };
+      }
     }
   }
 
-  if (isSignalGreen(signal)) {
-    return getSignalBetColor(signal);
-  }
-
   return null;
+}
+
+/** Cor única para ecrã ACERTOU — aposta bloqueada tem prioridade (green = mesma cor) */
+export function getWinDisplayColor(signal) {
+  const normalized = reconcileHistorySignal(signal);
+  const bet = getSignalBetColor(normalized);
+  if (!bet) return getSignalOutcomeColor(normalized);
+
+  const outcome = getSignalOutcomeColor(normalized);
+  if (!outcome || outcome.zone === bet.zone) return bet;
+
+  return bet;
 }
 
 export function getGaleResultLine(signal) {
@@ -251,9 +260,9 @@ export function getGaleResultLine(signal) {
 export function getResultHighlightColor(signal) {
   const normalized = reconcileHistorySignal(signal);
   if (isSignalGreen(normalized)) {
-    return getSignalOutcomeColor(normalized) || getSignalBetColor(normalized);
+    return getWinDisplayColor(normalized);
   }
-  return getSignalOutcomeColor(normalized);
+  return getSignalOutcomeColor(normalized) || getSignalBetColor(normalized);
 }
 
 /** Cor correcta para alertas SMS — acerto = cor que saiu na mesa (= aposta) */
@@ -264,7 +273,7 @@ export function getAlertDisplayColor(signal, outcome) {
   });
 
   if (outcome === 'green' || isSignalGreen(normalized)) {
-    return getSignalOutcomeColor(normalized) || getSignalBetColor(normalized);
+    return getWinDisplayColor(normalized);
   }
 
   return getSignalBetColor(normalized) || getSignalOutcomeColor(normalized);

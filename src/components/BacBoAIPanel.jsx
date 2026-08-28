@@ -14,7 +14,7 @@ import {
 } from '../utils/bacBoStats';
 import { normalizeScoreboard } from '../utils/scoreboard';
 import { getPremiumBadge } from '../utils/playResult';
-import { getHistorySummary } from '../utils/signalResult';
+import { getHistorySummary, reconcileHistorySignal, isSignalGreen } from '../utils/signalResult';
 import BetColorChip from './BetColorChip';
 import BacBoLogo from './BacBoLogo';
 import ScoreboardCards from './ScoreboardCards';
@@ -463,24 +463,25 @@ export default function BacBoAIPanel({
   casinoConnected = true,
   wsConnected = true,
 }) {
+  const normalized = signal ? reconcileHistorySignal(signal) : null;
   const probs = calculateProbabilities(rounds);
-  const percents = getDisplayPercents(signal, probs);
-  const predictedZone = getPredictedZone(signal, showMonitoring);
-  const monitoringAnalysis = isMonitoringAnalysis(signal, showMonitoring);
-  const barZone = getProbabilityBarZone(signal, showMonitoring);
-  const { sub, main } = getStatusLabel(signal, showMonitoring);
-  const galeProgress = getGaleProgress(signal);
+  const percents = getDisplayPercents(normalized, probs);
+  const predictedZone = getPredictedZone(normalized, showMonitoring);
+  const monitoringAnalysis = isMonitoringAnalysis(normalized, showMonitoring);
+  const barZone = getProbabilityBarZone(normalized, showMonitoring);
+  const { sub, main } = getStatusLabel(normalized, showMonitoring);
+  const galeProgress = getGaleProgress(normalized);
 
-  const isAnalyzing = showMonitoring || monitoringAnalysis || signal?.signal_status === 'analyzing';
-  const isGale = !showMonitoring && !monitoringAnalysis && signal?.signal_status === 'gale_update';
+  const isAnalyzing = showMonitoring || monitoringAnalysis || normalized?.signal_status === 'analyzing';
+  const isGale = !showMonitoring && !monitoringAnalysis && normalized?.signal_status === 'gale_update';
   const isConfirmed =
     !showMonitoring &&
     !monitoringAnalysis &&
-    (signal?.signal_status === 'confirmed' || isGale);
+    (normalized?.signal_status === 'confirmed' || isGale);
   const isResult =
-    !showMonitoring && !monitoringAnalysis && signal?.signal_status === 'result';
-  const isSuccess = isResult && signal.result === 'green';
-  const isLoss = isResult && signal.result === 'loss';
+    !showMonitoring && !monitoringAnalysis && normalized?.signal_status === 'result';
+  const isSuccess = isResult && isSignalGreen(normalized);
+  const isLoss = isResult && normalized?.result === 'loss';
   const panelGaleProgress = showMonitoring || monitoringAnalysis ? null : galeProgress;
   const barIsAnalyzing = isAnalyzing && !isConfirmed && !isGale && !isResult;
 
@@ -563,7 +564,7 @@ export default function BacBoAIPanel({
         isConfirmed={isConfirmed || isGale}
         showMonitoring={showMonitoring}
         monitoringAnalysis={monitoringAnalysis}
-        signal={signal}
+        signal={normalized}
         galeProgress={panelGaleProgress}
       />
     </motion.div>

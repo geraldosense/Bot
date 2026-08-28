@@ -83,6 +83,9 @@ function resolveAlertColorLabel(signal, outcome) {
   const reconciled = reconcileSignalResult({ ...signal, signal_status: 'result' });
 
   if (outcome === 'green') {
+    const bet = resolveSignalBet(reconciled);
+    if (bet) return BET_LABELS[bet] || bet;
+
     const outcomeZone =
       parseOutcomeZone(reconciled.result_value) || parseOutcomeZone(reconciled.actual_outcome);
     if (outcomeZone) return zoneToBetLabel(outcomeZone);
