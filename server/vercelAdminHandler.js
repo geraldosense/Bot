@@ -2,13 +2,14 @@ import { sendJson, getBearerToken, parseBody, handleError } from './vercelHttp.j
 import {
   ensureAuthReady,
   ensureAdminSeeded,
+  refreshAuthStore,
   verifyToken,
   sanitizeUser,
   hasPermission,
   ROLES,
 } from './auth/index.js';
 import { isManagerOrAbove, isVipOrAbove } from './auth/roleHierarchy.js';
-import { getDatabaseStatus } from './auth/supabaseClient.js';
+import { getDatabaseStatus, getSupabaseSetupHint } from './auth/supabaseClient.js';
 import {
   findById,
   listUsers,
@@ -29,11 +30,6 @@ import {
   promoteToManager,
   demoteManager,
 } from './auth/userStore.js';
-
-const emptySessions = {
-  getActiveUsers: () => [],
-  getConnectionCount: () => 0,
-};
 
 function enrichUsersWithActivity(users) {
   const now = Date.now();
@@ -119,6 +115,20 @@ function idFromPromote(path, prefix) {
   return m?.[1];
 }
 
+async function ensureStorageReady() {
+  if (getStorageMode() !== 'unavailable') return;
+
+  await refreshAuthStore();
+  if (getStorageMode() !== 'unavailable') return;
+
+  const db = await getDatabaseStatus();
+  const err = new Error('Base de dados não configurada. Contacta o administrador do site.');
+  err.status = 503;
+  err.code = 'DB_UNAVAILABLE';
+  err.setupHint = db.setupHint || getSupabaseSetupHint(db.ping);
+  throw err;
+}
+
 export async function handleAdminRequest(req, res) {
   const path = resolveAdminPath(req);
   const method = req.method || 'GET';
@@ -140,14 +150,7 @@ export async function handleAdminRequest(req, res) {
       });
     }
 
-    if (getStorageMode() === 'unavailable') {
-      return sendJson(res, 503, {
-        error: 'Base de dados não configurada. Contacta o administrador do site.',
-        code: 'DB_UNAVAILABLE',
-        setupHint:
-          'Define SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY na Vercel (chave service_role, não publishable) e executa supabase/sense_bot_users.sql no Supabase.',
-      });
-    }
+    await ensureStorageReady();
 
     if (method === 'GET' && path === '/api/admin/overview') {
       const user = await getAuthUser(req);

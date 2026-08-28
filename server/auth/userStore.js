@@ -14,7 +14,6 @@ import {
 } from './supabaseClient.js';
 import {
   ROLES,
-  MANAGER_PERMISSIONS,
   isSuperAdmin,
   isManager,
   isManagerOrAbove,
@@ -23,6 +22,7 @@ import {
   hasPermission,
   assertActorCanModifyTarget,
 } from './roleHierarchy.js';
+import { DEFAULT_PERMISSIONS, permissionsForRole } from './permissions.js';
 
 export { ROLES, isAdminOrAbove, isVipOrAbove, hasPermission } from './roleHierarchy.js';
 
@@ -31,15 +31,11 @@ const IS_VERCEL = !!process.env.VERCEL;
 const DATA_DIR = IS_VERCEL ? path.join('/tmp', 'sense-bot-data') : path.join(__dirname, '../data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 
-const DEFAULT_PERMISSIONS = {
-  can_request_vip: false,
-  can_view_active_users: false,
-  can_manage_admins: false,
-};
-
-/** @type {'supabase' | 'file'} */
+/** @type {'supabase' | 'file' | 'unavailable'} */
 let storageMode = 'file';
 let storeReady = false;
+let lastPingAttemptAt = 0;
+const UNAVAILABLE_RETRY_MS = 12000;
 
 function ensureFileStore() {
   if (IS_VERCEL && storageMode === 'supabase') return;
@@ -84,15 +80,38 @@ function writeFileUser(user) {
 export function sanitizeUser(user) {
   if (!user) return null;
   const { passwordHash, ...safe } = user;
+  safe.permissions = permissionsForRole(safe.role, safe.permissions);
   return safe;
+}
+
+export function resetUserStoreCache() {
+  storeReady = false;
+  lastPingAttemptAt = 0;
 }
 
 export function getStorageMode() {
   return storageMode;
 }
 
-export async function initUserStore() {
-  if (storeReady) return storageMode;
+export async function initUserStore({ force = false } = {}) {
+  const now = Date.now();
+
+  if (storeReady && storageMode === 'supabase' && !force) {
+    return storageMode;
+  }
+
+  if (storeReady && storageMode === 'unavailable' && !force) {
+    if (now - lastPingAttemptAt < UNAVAILABLE_RETRY_MS) {
+      return storageMode;
+    }
+    storeReady = false;
+  }
+
+  if (storeReady && !force) {
+    return storageMode;
+  }
+
+  lastPingAttemptAt = now;
 
   const ping = await pingUsersTable();
   if (ping.ok) {
@@ -158,20 +177,27 @@ async function migrateFileUsersToSupabase() {
 export async function seedSuperAdmin() {
   await initUserStore();
 
-  const email = (process.env.SUPER_ADMIN_EMAIL || 'senseoliveira6@gmail.com').toLowerCase();
-  const password = process.env.SUPER_ADMIN_PASSWORD || '12sense12';
+  const email = (process.env.SUPER_ADMIN_EMAIL || (IS_VERCEL ? '' : 'senseoliveira6@gmail.com')).toLowerCase();
+  const password = process.env.SUPER_ADMIN_PASSWORD || (IS_VERCEL ? '' : '12sense12');
   const name = process.env.SUPER_ADMIN_NAME || 'Sense Oliveira';
+
+  if (!email) {
+    try {
+      const existingOwner = (await listUsers()).find((u) => u.role === ROLES.SUPER_ADMIN);
+      if (existingOwner) return sanitizeUser(existingOwner);
+    } catch {
+      /* storage unavailable */
+    }
+    console.warn('[auth] SUPER_ADMIN_EMAIL não definido — proprietário não criado');
+    return null;
+  }
 
   const existing = await findByEmail(email);
   if (existing) {
     if (existing.role !== ROLES.SUPER_ADMIN) {
       await updateUserRecord(existing.id, {
         role: ROLES.SUPER_ADMIN,
-        permissions: {
-          can_request_vip: true,
-          can_view_active_users: true,
-          can_manage_admins: true,
-        },
+        permissions: permissionsForRole(ROLES.SUPER_ADMIN),
       });
     }
     return sanitizeUser(await findById(existing.id));
@@ -179,7 +205,12 @@ export async function seedSuperAdmin() {
 
   if (!process.env.VERCEL) {
     const anySuper = (await listUsers()).find((u) => u.role === ROLES.SUPER_ADMIN);
-    if (anySuper) return null;
+    if (anySuper) return sanitizeUser(anySuper);
+  }
+
+  if (!password) {
+    console.warn('[auth] SUPER_ADMIN_PASSWORD em falta — não foi possível criar proprietário');
+    return null;
   }
 
   const user = {
@@ -188,11 +219,7 @@ export async function seedSuperAdmin() {
     name,
     passwordHash: await bcrypt.hash(password, 10),
     role: ROLES.SUPER_ADMIN,
-    permissions: {
-      can_request_vip: true,
-      can_view_active_users: true,
-      can_manage_admins: true,
-    },
+    permissions: permissionsForRole(ROLES.SUPER_ADMIN),
     vipApprovedAt: new Date().toISOString(),
     vipApprovedBy: 'system',
     vipRequest: null,
@@ -316,14 +343,29 @@ export async function verifyPassword(user, password) {
 }
 
 export async function approveVip(userId, adminId) {
-  const user = await updateUserRecord(userId, {
+  const user = await findById(userId);
+  if (!user) throw new Error('Utilizador não encontrado');
+  if (user.role === ROLES.SUPER_ADMIN || user.role === ROLES.MANAGER) {
+    throw new Error('Este utilizador já é líder do site');
+  }
+  if (user.role === ROLES.ADMIN) {
+    throw new Error('Administradores já têm acesso VIP');
+  }
+  if (user.role === ROLES.VIP) {
+    throw new Error('Utilizador já é VIP');
+  }
+  if (user.role !== ROLES.MEMBER) {
+    throw new Error('Só membros podem ser promovidos a VIP');
+  }
+
+  const updated = await updateUserRecord(userId, {
     role: ROLES.VIP,
     vipApprovedAt: new Date().toISOString(),
     vipApprovedBy: adminId,
     vipRequest: null,
     vipRevocationRequest: null,
   });
-  return sanitizeUser(user);
+  return sanitizeUser(updated);
 }
 
 export async function revokeVip(userId, actor = null) {
@@ -359,7 +401,7 @@ export async function promoteToManager(userId, ownerId) {
 
   const updated = await updateUserRecord(userId, {
     role: ROLES.MANAGER,
-    permissions: { ...MANAGER_PERMISSIONS },
+    permissions: permissionsForRole(ROLES.MANAGER),
     vipApprovedAt: user.vipApprovedAt || new Date().toISOString(),
     vipApprovedBy: user.vipApprovedBy || ownerId,
   });

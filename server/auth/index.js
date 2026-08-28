@@ -30,8 +30,10 @@ import {
   getAccountStats,
   getStorageMode,
   ROLES,
+  resetUserStoreCache,
 } from './userStore.js';
 import { isManagerOrAbove } from './roleHierarchy.js';
+import { getDatabaseStatus } from './supabaseClient.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'bac-bo-bot-secret-change-in-production';
 const JWT_EXPIRES = '7d';
@@ -54,6 +56,13 @@ export function ensureAuthReady() {
   return storeInitPromise;
 }
 
+export async function refreshAuthStore() {
+  resetUserStoreCache();
+  storeInitPromise = null;
+  adminSeeded = false;
+  return ensureAuthReady();
+}
+
 export async function initAuth() {
   await ensureAuthReady();
   if (!process.env.VERCEL) {
@@ -62,13 +71,11 @@ export async function initAuth() {
   }
 }
 
-async function ensureAdminSeeded() {
+export async function ensureAdminSeeded() {
   if (adminSeeded) return;
   await seedSuperAdmin();
   adminSeeded = true;
 }
-
-export { ensureAdminSeeded };
 
 export function signToken(user) {
   return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRES });
@@ -222,6 +229,20 @@ function enrichUsersWithActivity(users, activeSessions, onlineMs = 5 * 60 * 1000
 }
 
 export function registerAdminRoutes(app, activeSessions) {
+  app.get('/api/admin/status', authMiddleware, requireManagerOrAbove, async (req, res) => {
+    try {
+      const db = await getDatabaseStatus();
+      res.json({
+        storage: getStorageMode(),
+        db,
+        role: req.user.role,
+        isOwner: req.user.role === ROLES.SUPER_ADMIN,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   app.get('/api/admin/overview', authMiddleware, requireManagerOrAbove, async (_, res) => {
     try {
       const allUsers = (await listUsers()).map(sanitizeUser);

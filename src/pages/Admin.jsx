@@ -72,8 +72,10 @@ function ActivityBadge({ activity }) {
 export default function Admin() {
   const {
     token,
+    user,
     isOwner,
     isManager,
+    isAdmin,
     canManageAccounts,
     canManageManagers,
     canRequestVip,
@@ -121,7 +123,7 @@ export default function Admin() {
   };
 
   const load = async () => {
-    if (!token || authLoading) return;
+    if (!token || authLoading || !user) return;
     try {
       setLoading(true);
       setLoadError('');
@@ -130,8 +132,28 @@ export default function Admin() {
       if (canManageAccounts) {
         let overview = null;
         try {
+          const status = await fetchJson('/api/admin/status', opts);
+          setStorageMode(status.storage || null);
+          if (status.storage === 'unavailable' && status.db?.setupHint) {
+            setLoadError(status.db.setupHint);
+            return;
+          }
+        } catch (statusErr) {
+          if (statusErr.code === 'DB_UNAVAILABLE') {
+            setLoadError(statusErr.message + (statusErr.setupHint ? ` ${statusErr.setupHint}` : ''));
+            setStorageMode('unavailable');
+            return;
+          }
+        }
+
+        try {
           overview = await fetchJson('/api/admin/overview', opts);
-        } catch {
+        } catch (overviewErr) {
+          if (overviewErr.code === 'DB_UNAVAILABLE') {
+            setLoadError(overviewErr.message + (overviewErr.setupHint ? ` ${overviewErr.setupHint}` : ''));
+            setStorageMode('unavailable');
+            return;
+          }
           const [usersData, activeData] = await Promise.all([
             fetchJson('/api/admin/users', opts),
             fetchJson('/api/admin/active-users', opts).catch(() => null),
@@ -152,7 +174,7 @@ export default function Admin() {
         setUsers(overview.users || []);
         setStats(overview.stats || null);
         setIaActive(overview.iaActive || []);
-        setStorageMode(overview.storage || null);
+        setStorageMode(overview.storage || storageMode);
 
         try {
           const [requests, revocations] = await Promise.all([
@@ -168,29 +190,49 @@ export default function Admin() {
         return;
       }
 
-      const requests = [];
-      if (canRequestVip) {
-        requests.push(fetchJson('/api/admin/members', { headers: authHeaders(token) }));
-        requests.push(fetchJson('/api/admin/vips', { headers: authHeaders(token) }));
-      }
-      if (canViewActive) {
-        requests.push(fetchJson('/api/admin/active-users', { headers: authHeaders(token) }));
+      if (!canRequestVip && !canViewActive) {
+        setLoadError(
+          'A tua conta admin ainda não tem permissões activas. Pede ao Proprietário ou Gerente para activar "Solicitar VIP" ou "Ver utilizadores activos".',
+        );
+        return;
       }
 
-      const results = await Promise.all(requests);
+      const results = [];
+      if (canRequestVip) {
+        results.push(
+          fetchJson('/api/admin/members', opts).catch((err) => ({ error: err, users: [] })),
+          fetchJson('/api/admin/vips', opts).catch((err) => ({ error: err, users: [] })),
+        );
+      }
+      if (canViewActive) {
+        results.push(
+          fetchJson('/api/admin/active-users', opts).catch((err) => ({ error: err, users: [], count: 0 })),
+        );
+      }
+
+      const settled = await Promise.all(results);
       let idx = 0;
       if (canRequestVip) {
-        setMembers(results[idx]?.users || []);
-        idx += 1;
-        setAdminVips(results[idx]?.users || []);
-        idx += 1;
+        const membersRes = settled[idx++];
+        const vipsRes = settled[idx++];
+        if (membersRes.error || vipsRes.error) {
+          const err = membersRes.error || vipsRes.error;
+          setLoadError(err.message + (err.setupHint ? ` ${err.setupHint}` : ''));
+        }
+        setMembers(membersRes.users || []);
+        setAdminVips(vipsRes.users || []);
       }
-      if (canViewActive && results[idx]) {
-        setIaActive(results[idx].users || []);
-        setStats({
-          iaActiveNow: results[idx].count,
-          iaConnections: results[idx].totalConnections,
-        });
+      if (canViewActive && settled[idx]) {
+        const activeRes = settled[idx];
+        if (activeRes.error) {
+          setLoadError(activeRes.error.message + (activeRes.error.setupHint ? ` ${activeRes.error.setupHint}` : ''));
+        } else {
+          setIaActive(activeRes.users || []);
+          setStats({
+            iaActiveNow: activeRes.count,
+            iaConnections: activeRes.totalConnections,
+          });
+        }
       }
     } catch (err) {
       const hint = err.setupHint ? ` ${err.setupHint}` : '';
@@ -204,7 +246,7 @@ export default function Admin() {
     load();
     const t = setInterval(load, 10000);
     return () => clearInterval(t);
-  }, [token, canManageAccounts, canRequestVip, canViewActive, authLoading]);
+  }, [token, user?.role, user?.id, canManageAccounts, canRequestVip, canViewActive, authLoading]);
 
   const approve = async (id) => {
     try {
@@ -368,7 +410,7 @@ export default function Admin() {
       const d = await fetchJson(`/api/admin/promote-admin/${id}`, {
         method: 'POST',
         headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ can_view_active_users: true }),
+        body: JSON.stringify({ can_view_active_users: true, can_request_vip: true }),
       });
       setMsg(d.message || d.error);
       load();
@@ -441,6 +483,11 @@ export default function Admin() {
             {isManager && (
               <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-2.5 py-1 rounded-full font-bold">
                 🎖 GERENTE
+              </span>
+            )}
+            {isAdmin && !isOwner && !isManager && (
+              <span className="text-[10px] bg-purple-500/20 text-purple-300 px-2.5 py-1 rounded-full font-bold">
+                🛡 ADMIN
               </span>
             )}
           </div>

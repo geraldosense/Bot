@@ -1,3 +1,5 @@
+import { permissionsForRole } from './permissions.js';
+
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://btyescbddoopbbuacyhd.supabase.co';
 
 function resolveServiceKey() {
@@ -120,7 +122,7 @@ function rowToUser(row) {
     name: row.name,
     passwordHash: row.password_hash,
     role: row.role,
-    permissions: row.permissions || {},
+    permissions: permissionsForRole(row.role, row.permissions),
     vipApprovedAt: row.vip_approved_at,
     vipApprovedBy: row.vip_approved_by,
     vipRequest: row.vip_request,
