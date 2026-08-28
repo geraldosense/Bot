@@ -99,6 +99,11 @@ function assertPermission(user, permission) {
 }
 
 function resolveAdminPath(req) {
+  const pathParam = req.query?.path;
+  if (pathParam != null && pathParam !== '') {
+    const tail = Array.isArray(pathParam) ? pathParam.join('/') : String(pathParam);
+    return `/api/admin/${tail.replace(/^\/+/, '')}`;
+  }
   return resolveVercelPath(req, '/api/admin');
 }
 
