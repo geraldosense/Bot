@@ -1,84 +1,308 @@
-import { ODDS, galeTable } from '../../shared/bacbo/odds.js';
-import { WHATSAPP_GROUP_URL } from '../config/site';
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  MessageCircle,
+  ChevronRight,
+  Crown,
+  Shield,
+  HelpCircle,
+  Gamepad2,
+  BookOpen,
+  Layers,
+  Wallet,
+  History,
+  Play,
+} from 'lucide-react';
 import BottomNav from '../components/BottomNav';
 import HelpNote from '../components/HelpNote';
-import { formatPercent } from '../utils/format';
+import { SITE_GAMES_GUIDE, PLAYING_TUTORIALS } from '../config/gamesGuide';
 
-const STEPS = [
-  ['Lê as rondas da mesa', 'Recebe cada resultado poucos segundos depois de sair. Se a ligação falhar, a página avisa; nunca mostra rondas inventadas.'],
-  ['Procura os 16 padrões do manual', 'Xadrez, rampa, barreira, parzinho e os restantes. Quando um aparece, a app regista a cor que ele mandava jogar.'],
-  ['Espera pelo resultado', 'A entrada só vai para o histórico depois de a ronda acabar, com o que saiu e o saldo de 1 € fictício.'],
-  ['Compara com o acaso', 'Se um padrão funcionasse, o acerto ficava sempre acima do “acerto ao acaso”, e não só numa amostra pequena.'],
+const TUTORIAL_ICONS = {
+  play: Play,
+  wallet: Wallet,
+  layers: Layers,
+  history: History,
+};
+
+const FAQ_GERAL = [
+  {
+    icon: HelpCircle,
+    q: 'O Sense Bot diz-me onde apostar?',
+    a: 'Não, porque ninguém o pode saber: cada ronda são dados novos. Mostra os resultados da mesa e o que os padrões do PDF teriam feito.',
+  },
+  {
+    icon: Crown,
+    q: 'Como me torno VIP?',
+    a: 'Regista-te e espera que o Proprietário aprove a tua conta. Com VIP vês as rondas reais da mesa. O estado aparece no Perfil.',
+  },
+  {
+    icon: Shield,
+    q: 'Vejo saldo positivo. O padrão funciona?',
+    a: 'Em poucas entradas, saldos positivos e negativos aparecem por sorte. A longo prazo, todos os padrões perdem cerca de 1% do que apostam nas cores e 4,5% no empate.',
+  },
 ];
 
-const FAQ = [
-  ['Porque é que não me diz onde apostar?', `Porque ninguém o pode saber. Cada ronda são dados novos: azul ${formatPercent(ODDS.Player)}, vermelho ${formatPercent(ODDS.Banker)} e amarelo (empate) ${formatPercent(ODDS.Tie)}, seja qual for o histórico.`],
-  ['Vejo saldo positivo. O padrão funciona?', 'Em poucas entradas é normal haver saldos positivos e negativos, só por sorte. Espera por mais rondas e vê se se mantém.'],
-  ['O que muda com o VIP?', 'Passas a ver as rondas reais da mesa, quando a ligação está configurada.'],
-];
+function FaqItem({ item, index }) {
+  const [open, setOpen] = useState(false);
+  const Icon = item.icon;
+
+  return (
+    <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-zinc-800/30 transition-colors"
+      >
+        <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center shrink-0">
+          <Icon className="w-4 h-4 text-cyan-400" />
+        </div>
+        <span className="flex-1 text-white text-sm font-semibold leading-snug">{item.q}</span>
+        <ChevronRight
+          className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
+            open ? 'rotate-90' : ''
+          }`}
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <p className="px-4 pb-4 text-zinc-400 text-xs leading-relaxed border-t border-zinc-800/60 mx-4 pt-3">
+              {item.a}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function GameGuideItem({ game, index }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.05 }}
+      className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 overflow-hidden"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-zinc-800/30 transition-colors"
+      >
+        <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-zinc-700/80 bg-zinc-800">
+          <img
+            src={game.image}
+            alt={game.name}
+            className="w-full h-full object-cover"
+            loading="lazy"
+          />
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <p className="text-white text-sm font-semibold leading-snug truncate">
+            {game.name}
+            <span className="text-zinc-500 font-normal"> — {game.topic}</span>
+          </p>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-[10px] text-zinc-600">{game.category}</span>
+            {game.active ? (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                ACTIVO
+              </span>
+            ) : (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-500 border border-zinc-700">
+                EM BREVE
+              </span>
+            )}
+          </div>
+        </div>
+
+        <ChevronRight
+          className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
+            open ? 'rotate-90' : ''
+          }`}
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <ul className="px-4 pb-4 mx-3 pt-2 space-y-2 border-t border-zinc-800/60">
+              {game.content.map((line) => (
+                <li key={line} className="flex gap-2 text-zinc-400 text-xs leading-relaxed">
+                  <span className="text-cyan-500 shrink-0 mt-0.5">•</span>
+                  <span>{line}</span>
+                </li>
+              ))}
+              {game.tips?.length > 0 && (
+                <>
+                  <li className="pt-2 text-[10px] font-black uppercase tracking-wider text-emerald-400/90">
+                    A ter em conta
+                  </li>
+                  {game.tips.map((tip) => (
+                    <li key={tip} className="flex gap-2 text-zinc-400 text-xs leading-relaxed">
+                      <span className="text-emerald-500 shrink-0 mt-0.5">✓</span>
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </>
+              )}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+function TutorialItem({ tutorial, index }) {
+  const [open, setOpen] = useState(false);
+  const Icon = TUTORIAL_ICONS[tutorial.icon] || BookOpen;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.04 }}
+      className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 overflow-hidden"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-zinc-800/30 transition-colors"
+      >
+        <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+          <Icon className="w-4 h-4 text-emerald-400" />
+        </div>
+        <span className="flex-1 text-white text-sm font-semibold leading-snug">{tutorial.title}</span>
+        <ChevronRight
+          className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
+            open ? 'rotate-90' : ''
+          }`}
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.ol
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden px-4 pb-4 mx-3 pt-2 space-y-2 border-t border-zinc-800/60 list-none"
+          >
+            {tutorial.steps.map((step, i) => (
+              <li key={step} className="flex gap-2.5 text-zinc-400 text-xs leading-relaxed">
+                <span className="w-5 h-5 rounded-full bg-cyan-500/15 text-cyan-400 text-[10px] font-black flex items-center justify-center shrink-0">
+                  {i + 1}
+                </span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </motion.ol>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
 
 export default function Support() {
+  const [tab, setTab] = useState('jogos');
+
   return (
-    <>
-      <main className="page">
-        <h1 className="page-title">Como funciona</h1>
-        <ol className="mt-6 grid list-none gap-x-10 gap-y-6 p-0 sm:grid-cols-2">
-          {STEPS.map(([title, text], i) => (
-            <li key={title} className="border-t border-zinc-700 pt-4">
-              <h2 className="m-0 text-lg font-bold text-white">{i + 1}. {title}</h2>
-              <p className="mb-0 mt-1.5 max-w-[52ch] leading-relaxed text-zinc-400">{text}</p>
-            </li>
-          ))}
-        </ol>
+    <div className="min-h-screen pb-28 relative overflow-hidden">
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% -10%, rgba(6, 78, 120, 0.3) 0%, transparent 55%), linear-gradient(180deg, #050a12 0%, #030303 50%, #000 100%)',
+        }}
+      />
+      <div
+        className="absolute inset-0 opacity-[0.035] pointer-events-none"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.8) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+        }}
+      />
 
-        <section className="mt-12">
-          <h2 className="section-title">Porque é que os robôs mostram “90% de acerto”</h2>
-          <p className="mt-2 max-w-[65ch] leading-relaxed text-zinc-400">
-            Por causa dos gales, que dobram a aposta depois de cada falha. Acerta-se mais vezes, mas cada falha completa
-            custa muito mais. Estes números são para apostas ao acaso.
-          </p>
-          <div className="sheet mt-4 overflow-x-auto">
-            <table className="w-full border-collapse text-right text-sm">
-              <thead>
-                <tr className="border-b border-card-line text-ink-soft">
-                  <th scope="col" className="px-4 py-3 text-left font-semibold sm:px-6">Gales</th>
-                  <th scope="col" className="px-2 py-3 font-semibold">Acerto</th>
-                  <th scope="col" className="px-2 py-3 font-semibold">Falha custa</th>
-                  <th scope="col" className="px-4 py-3 font-semibold sm:px-6">Resultado médio</th>
-                </tr>
-              </thead>
-              <tbody>
-                {galeTable(3).map((g) => (
-                  <tr key={g.gales} className="border-b border-card-line text-base last:border-b-0">
-                    <th scope="row" className="px-4 py-3 text-left font-bold sm:px-6">{g.gales === 0 ? 'Nenhum' : g.gales}</th>
-                    <td className="px-2">{formatPercent(g.hitRate)}</td>
-                    <td className="px-2">{g.cost}x</td>
-                    <td className="px-4 font-bold sm:px-6">{formatPercent(g.expected)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="relative max-w-lg mx-auto px-4 py-6">
+        {/* Header */}
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 rounded-full bg-cyan-500/15 border border-cyan-500/25 flex items-center justify-center">
+            <MessageCircle className="w-5 h-5 text-cyan-400" />
           </div>
-          <p className="mt-3 text-sm text-zinc-400">O resultado médio é por entrada, em percentagem da aposta base. O custo da falha é em número de apostas base.</p>
-        </section>
+          <div>
+            <h1 className="text-xl font-black text-white">Como funciona</h1>
+            <p className="text-zinc-500 text-xs">Guia do Sense Bot e perguntas</p>
+          </div>
+        </div>
 
-        <section className="mt-12 max-w-[70ch]">
-          <h2 className="section-title">Perguntas</h2>
-          <div className="mt-3 divide-y divide-zinc-800 border-y border-zinc-800">
-            {FAQ.map(([question, answer]) => (
-              <details key={question} className="py-4">
-                <summary className="cursor-pointer text-lg font-bold text-white">{question}</summary>
-                <p className="mb-0 mt-2 leading-relaxed text-zinc-400">{answer}</p>
-              </details>
+        {/* Central de Ajuda */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/70 backdrop-blur-sm overflow-hidden">
+          <div className="flex items-center gap-2 px-4 pt-4 pb-2">
+            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-400 to-emerald-500 flex items-center justify-center">
+              <HelpCircle className="w-4 h-4 text-black" strokeWidth={2.5} />
+            </div>
+            <h2 className="text-white font-black text-sm tracking-wide">Central de Ajuda</h2>
+          </div>
+
+          <div className="flex gap-1.5 px-3 pb-3 overflow-x-auto">
+            {[
+              { id: 'geral', label: 'Geral' },
+              { id: 'jogos', label: 'Bac Bo', icon: Gamepad2 },
+              { id: 'tutoriais', label: 'Tutoriais', icon: BookOpen },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`flex-1 min-w-[88px] py-2.5 rounded-xl text-xs font-black uppercase tracking-wide transition-all flex items-center justify-center gap-1.5 ${
+                  tab === t.id
+                    ? 'bg-gradient-to-r from-cyan-500 to-emerald-500 text-black shadow-lg shadow-cyan-500/20'
+                    : 'bg-zinc-900 text-zinc-500 border border-zinc-800 hover:text-zinc-300'
+                }`}
+              >
+                {t.icon && <t.icon className="w-3.5 h-3.5" />}
+                {t.label}
+              </button>
             ))}
           </div>
-          <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer" className="btn-quiet mt-6 no-underline">
-            Falar no grupo WhatsApp
-          </a>
-        </section>
+
+          <div className="px-3 pb-3 space-y-2">
+            {tab === 'geral' &&
+              FAQ_GERAL.map((item, i) => <FaqItem key={item.q} item={item} index={i} />)}
+            {tab === 'jogos' &&
+              SITE_GAMES_GUIDE.map((game, i) => (
+                <GameGuideItem key={game.id} game={game} index={i} />
+              ))}
+            {tab === 'tutoriais' &&
+              PLAYING_TUTORIALS.map((tutorial, i) => (
+                <TutorialItem key={tutorial.id} tutorial={tutorial} index={i} />
+              ))}
+          </div>
+        </div>
+
         <HelpNote />
-      </main>
+      </div>
+
       <BottomNav />
-    </>
+    </div>
   );
 }

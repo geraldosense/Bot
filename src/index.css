@@ -1,78 +1,75 @@
-@font-face {
-  font-family: 'Schibsted Grotesk';
-  src: url('/fonts/schibsted-grotesk-latin-wght-normal.woff2') format('woff2');
-  font-weight: 400 900;
-  font-display: swap;
-}
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  body {
-    @apply m-0 min-h-screen bg-zinc-950 font-sans text-zinc-300 antialiased;
-  }
+* {
+  box-sizing: border-box;
+}
 
-  :focus-visible {
-    outline: 2px solid #e9c46a;
-    outline-offset: 2px;
-  }
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: #09090b;
+  color: #fafafa;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
 
-  .sheet :focus-visible {
-    outline-color: #0b2a1d;
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #18181b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+  border-radius: 3px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin-slow {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes money-fall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(-18deg) scale(0.85);
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  22% {
+    transform: translate3d(14px, 22vh, 0) rotate(10deg) scale(1);
+  }
+  48% {
+    transform: translate3d(-10px, 48vh, 0) rotate(-8deg) scale(1);
+  }
+  72% {
+    transform: translate3d(12px, 72vh, 0) rotate(14deg) scale(0.98);
+  }
+  94% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(-8px, 112vh, 0) rotate(22deg) scale(0.9);
+    opacity: 0;
   }
 }
 
-@layer components {
-  .page {
-    @apply mx-auto max-w-5xl px-4 pb-32 pt-6 sm:pt-8;
-  }
-
-  .page-title {
-    @apply m-0 text-3xl font-extrabold tracking-tight text-white sm:text-4xl;
-    text-wrap: balance;
-  }
-
-  .lead {
-    @apply mt-2 max-w-[62ch] text-base leading-relaxed text-zinc-400;
-  }
-
-  .section-title {
-    @apply m-0 text-xl font-bold tracking-tight text-white;
-  }
-
-  /* O cartão claro onde se regista a mesa: só para dados */
-  .sheet {
-    @apply rounded-md bg-card text-ink;
-  }
-
-  .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
-  }
-
-  .btn-primary {
-    @apply btn bg-gold text-ink hover:bg-gold-light;
-  }
-
-  .btn-quiet {
-    @apply btn border border-zinc-700 bg-transparent text-zinc-300 hover:bg-zinc-900;
-  }
-
-  .field {
-    @apply block min-h-11 w-full rounded-md border border-zinc-600 bg-zinc-950 px-3 text-base font-semibold text-white;
-  }
-
-  .field-label {
-    @apply mb-1.5 block text-sm font-semibold text-zinc-300;
-  }
+.money-rain-particle {
+  animation: money-fall linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .money-rain-particle {
+    animation: none;
+    opacity: 0.15 !important;
   }
 }
