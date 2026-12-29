@@ -8,7 +8,7 @@ export const OUTCOMES = ['Player', 'Banker', 'Tie'];
 export const OUTCOME_INFO = {
   Player: { label: 'Azul', side: 'Jogador' },
   Banker: { label: 'Vermelho', side: 'Banca' },
-  Tie: { label: 'Empate', side: 'Empate' },
+  Tie: { label: 'Amarelo', side: 'Empate' },
 };
 
 /** Num empate, a aposta numa cor devolve 90%. */

@@ -36,7 +36,7 @@ export default function Auth() {
       <div className="min-w-0">
         <SenseBotLogo className="h-28 w-28" />
         <h1 className="page-title mt-5">Bac Bo com números a sério</h1>
-        <p className="lead">Probabilidades reais, padrões postos à prova e simulador de banca. Tudo com dinheiro fictício.</p>
+        <p className="lead">Vê as rondas da mesa e o que cada padrão do manual teria feito. Tudo com dinheiro fictício.</p>
         <div className="sheet mt-6 hidden overflow-hidden md:block" aria-hidden="true">
           <BigRoad rounds={rounds} minColumns={20} label="Exemplo de registo" />
         </div>

@@ -7,20 +7,20 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "dev": "node node_modules/concurrently/dist/bin/concurrently.js \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "node server/index.js",
-    "dev:client": "vite --host",
-    "build": "vite build",
+    "dev:client": "node node_modules/vite/bin/vite.js --host",
+    "build": "node node_modules/vite/bin/vite.js build",
     "test": "node --test test/*.test.js",
     "start": "node server/index.js",
-    "vercel-build": "vite build",
+    "vercel-build": "node node_modules/vite/bin/vite.js build",
     "live": "npm run build && node server/index.js",
     "go-live": "node scripts/go-live.mjs",
     "go-live:dev": "node scripts/go-live-dev.mjs",
     "db:check": "node scripts/check-db.mjs",
     "db:setup": "node scripts/setup-supabase.mjs",
     "db:import": "node scripts/import-users.mjs",
-    "preview": "vite preview --host"
+    "preview": "node node_modules/vite/bin/vite.js preview --host"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

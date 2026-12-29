@@ -16,7 +16,7 @@ export function wilson(hits, n) {
 }
 
 /** Testa todos os padrões ronda a ronda. Cada aposta só conhece o passado. */
-export function createBacktester(patterns = PATTERNS) {
+export function createBacktester(patterns = PATTERNS, onSettle = null) {
   const tallies = patterns.map(() => ({ bets: 0, hits: 0, ties: 0, net: 0 }));
   const baseline = { bets: 0, hits: 0, ties: 0, net: 0 };
   const runs = [];
@@ -24,7 +24,8 @@ export function createBacktester(patterns = PATTERNS) {
   let sinceTie = Infinity;
   let rounds = 0;
 
-  const settle = (tally, bet, round) => {
+  const settle = (tally, bet, round, pattern = null) => {
+    const before = tally.net;
     tally.bets++;
     if (round.outcome === 'Tie') tally.ties++;
     if (bet === round.outcome) {
@@ -34,6 +35,7 @@ export function createBacktester(patterns = PATTERNS) {
     } else {
       tally.net -= bet !== 'Tie' && round.outcome === 'Tie' ? 1 - TIE_REFUND : 1;
     }
+    if (pattern && onSettle) onSettle({ pattern, bet, round, net: tally.net - before });
   };
 
   return {
@@ -44,7 +46,7 @@ export function createBacktester(patterns = PATTERNS) {
         const other = color === 'Player' ? 'Banker' : 'Player';
         for (let i = 0; i < patterns.length; i++) {
           const pick = patterns[i].bet(runs, sinceTie);
-          if (pick) settle(tallies[i], pick === 'tie' ? 'Tie' : pick === 'same' ? color : other, round);
+          if (pick) settle(tallies[i], pick === 'tie' ? 'Tie' : pick === 'same' ? color : other, round, patterns[i]);
         }
       }
       if (round.outcome === 'Tie') {
@@ -87,6 +89,19 @@ export function backtestRounds(rounds) {
   const tester = createBacktester();
   for (const round of rounds) tester.push(round);
   return tester.result();
+}
+
+/**
+ * Histórico das entradas que os padrões teriam feito, já com o resultado conhecido.
+ * Da mais recente para a mais antiga; `net` é por 1 € fictício.
+ */
+export function entryHistory(rounds) {
+  const entries = [];
+  const tester = createBacktester(PATTERNS, ({ pattern, bet, round, net }) => {
+    entries.push({ id: `${round.id}-${pattern.id}`, patternId: pattern.id, pattern: pattern.name, bet, outcome: round.outcome, at: round.at ?? null, hit: bet === round.outcome, net });
+  });
+  for (const round of rounds) tester.push(round);
+  return entries.reverse();
 }
 
 export function backtestSimulated(count, seed, onProgress) {

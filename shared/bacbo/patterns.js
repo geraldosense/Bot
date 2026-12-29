@@ -30,5 +30,5 @@ export const PATTERNS = [
   { id: 'trinca', name: 'Trinca 3x3', page: 25, rule: 'Duas trincas e a terceira a formar: apostar que completa.', example: [3, 3, 1], bet: (r) => (endsWith(r, [3, 3, 1]) || endsWith(r, [3, 3, 2]) ? 'same' : null) },
   { id: 'quebra-sequencia', name: 'Quebra de sequência', page: 28, rule: 'Seis ou mais da mesma cor: apostar na cor oposta.', example: [6], bet: (r) => (last(r) >= 6 ? 'opposite' : null) },
   { id: 'tres-iguais', name: 'Três iguais', page: 52, rule: 'Três da mesma cor: apostar que sai a quarta.', example: [1, 3], bet: (r) => (last(r) === 3 ? 'same' : null) },
-  { id: 'empate-vizinho', name: 'Empate perto de empate', page: 13, rule: 'Houve empate numa das 2 últimas rondas: apostar no empate.', example: null, bet: (_r, sinceTie) => (sinceTie <= 2 ? 'tie' : null) },
+  { id: 'empate-vizinho', name: 'Empate vizinho', page: 13, rule: 'Houve empate numa das 2 últimas rondas: apostar no empate.', example: null, bet: (_r, sinceTie) => (sinceTie <= 2 ? 'tie' : null) },
 ];

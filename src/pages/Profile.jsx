@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import BottomNav from '../components/BottomNav';
 import SiteHeader from '../components/SiteHeader';
 import { getRoleLabel } from '../utils/roles';
+
+function formatDate(value, withTime = false) {
+  if (!value) return '–';
+  return new Date(value).toLocaleString('pt-PT', { dateStyle: withTime ? 'short' : 'long', ...(withTime && { timeStyle: 'short' }) });
+}
 
 export default function Profile() {
   const { user, logout, isVip, refreshUser } = useAuth();
@@ -29,7 +33,9 @@ export default function Profile() {
             {[
               ['Email', user?.email],
               ['Conta', getRoleLabel(user?.role)],
-              ['Membro desde', user?.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-PT') : '–'],
+              ['Entraste em', formatDate(user?.createdAt)],
+              ...(user?.vipApprovedAt ? [['VIP desde', formatDate(user.vipApprovedAt)]] : []),
+              ['Último acesso', formatDate(user?.lastLoginAt, true)],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-6 py-3.5">
                 <dt className="text-zinc-400">{label}</dt>
@@ -41,7 +47,7 @@ export default function Profile() {
             <div className="mt-6">
               <p className="leading-relaxed text-zinc-400">
                 {pending ? 'O teu pedido VIP está em análise.' : 'A mesa ao vivo abre quando o Proprietário aprovar a tua conta como VIP.'}{' '}
-                As simulações já estão disponíveis.
+                Até lá, vês rondas simuladas.
               </p>
               <button type="button" className="btn-primary mt-4" onClick={check} disabled={checking}>
                 {checking ? 'A verificar' : 'Verificar aprovação'}
@@ -49,7 +55,6 @@ export default function Profile() {
             </div>
           )}
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/Support" className="btn-quiet no-underline">Ajuda</Link>
             <button type="button" className="btn-quiet" onClick={logout}>Terminar sessão</button>
           </div>
         </div>

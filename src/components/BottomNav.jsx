@@ -1,11 +1,10 @@
 import { Link, useLocation } from 'react-router-dom';
-import { FlaskConical, Grid3x3, Shield, User, Wallet } from 'lucide-react';
+import { BookOpen, Grid3x3, Shield, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const TABS = [
-  { path: '/Dashboard', icon: Grid3x3, label: 'Mesa' },
-  { path: '/Lab', icon: FlaskConical, label: 'Padrões' },
-  { path: '/Banca', icon: Wallet, label: 'Banca' },
+  { path: '/Dashboard', icon: Grid3x3, label: 'Entradas' },
+  { path: '/Support', icon: BookOpen, label: 'Como funciona' },
   { path: '/Profile', icon: User, label: 'Perfil' },
 ];
 

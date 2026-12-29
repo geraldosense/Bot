@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ODDS, galeTable, galeCost } from '../shared/bacbo/odds.js';
 import { PATTERNS } from '../shared/bacbo/patterns.js';
-import { backtestRounds, backtestSimulated } from '../shared/bacbo/backtest.js';
+import { backtestRounds, backtestSimulated, entryHistory } from '../shared/bacbo/backtest.js';
 import { simulateRounds } from '../shared/bacbo/random.js';
 import { bigRoad, fairness } from '../shared/bacbo/stats.js';
-import { simulateBankroll } from '../shared/bacbo/bankroll.js';
+import { siteReport } from '../src/utils/siteReport.js';
 import { formatMoney } from '../src/utils/format.js';
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
@@ -63,12 +63,28 @@ test('mesa só de azuis é assinalada como fora do normal', () => {
   assert.equal(fairness(rounds('PB')).verdict, 'few');
 });
 
-test('banca nunca fica negativa e respeita o limite de perda', () => {
-  const a = simulateBankroll({ bankroll: 100, baseBet: 5, gales: 3, entries: 200, sessions: 500 });
-  assert.ok(a.p10 >= 0);
-  const b = simulateBankroll({ bankroll: 100, baseBet: 5, gales: 3, entries: 200, lossLimit: 30, sessions: 500 });
-  assert.ok(b.p10 >= 70 - 1e-9);
-  assert.ok(b.path.every((p) => p.p10 >= 70 - 1e-9));
+test('histórico só tem entradas com resultado e bate certo com o teste', () => {
+  const data = simulateRounds(2000, 9);
+  const entries = entryHistory(data);
+  const { patterns } = backtestRounds(data);
+  assert.equal(entries.length, patterns.reduce((n, p) => n + p.bets, 0));
+  assert.equal(entries.filter((e) => e.hit).length, patterns.reduce((n, p) => n + p.hits, 0));
+  assert.ok(entries.every((e) => e.outcome));
+});
+
+test('tabela de gestão calcula percentagens sobre as contas', () => {
+  const now = Date.parse('2026-12-29T12:00:00Z');
+  const rows = siteReport(
+    [
+      { role: 'vip', createdAt: '2026-12-28T12:00:00Z', lastSeenAt: '2026-12-29T11:00:00Z', activity: { online: true } },
+      { role: 'member', createdAt: '2026-01-01T12:00:00Z', lastSeenAt: null },
+    ],
+    1,
+    now,
+  );
+  const share = Object.fromEntries(rows.map((r) => [r.id, r.share]));
+  assert.deepEqual([share.online, share.vip, share.member, share.never], [0.5, 0.5, 0.5, 0.5]);
+  assert.equal(siteReport([], 0, now).every((r) => r.share === null), true);
 });
 
 test('valores negativos mostram o sinal de menos', () => {

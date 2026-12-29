@@ -7,18 +7,16 @@ import {
   X,
   UserPlus,
   Crown,
-  Users,
   Search,
-  UserCheck,
   Send,
   Mail,
-  BarChart3,
   Circle,
   RefreshCw,
   Medal,
 } from 'lucide-react';
 import { useAuth, authHeaders } from '../context/AuthContext';
 import BottomNav from '../components/BottomNav';
+import SiteReport from '../components/SiteReport';
 import { fetchJson } from '../lib/api';
 import { getRoleLabel } from '../utils/roles';
 
@@ -450,7 +448,7 @@ export default function Admin() {
 
   return (
     <div className="min-h-screen pb-28 bg-zinc-950">
-      <div className="max-w-lg mx-auto px-4 py-6 space-y-4">
+      <div className="max-w-3xl mx-auto px-4 py-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl font-black text-white flex items-center gap-2">
@@ -513,18 +511,8 @@ export default function Admin() {
           </p>
         )}
 
-        {canManageAccounts && (
-          <div className="rounded-2xl border border-purple-500/30 bg-gradient-to-br from-purple-900/40 to-zinc-900 p-4 text-center">
-            <p className="text-zinc-400 text-xs font-bold uppercase tracking-wider">
-              Pessoas registadas no site
-            </p>
-            <p className="text-5xl font-black text-white mt-1">
-              {loading && users.length === 0 ? '…' : stats?.total ?? users.length}
-            </p>
-            <p className="text-zinc-500 text-xs mt-1">
-              emails únicos · actualiza a cada 10 segundos
-            </p>
-          </div>
+        {canManageAccounts && !(loading && users.length === 0) && (
+          <SiteReport users={users} tableConnections={iaActive.length} />
         )}
 
         {canManageAccounts && (
@@ -569,26 +557,6 @@ export default function Admin() {
               ))}
             </Section>
           </>
-        )}
-
-        {canManageAccounts && stats && (
-          <div className="grid grid-cols-2 gap-2">
-            <StatCard icon={Users} label="Contas registadas" value={stats.total} color="text-white" />
-            <StatCard icon={Activity} label="Online agora" value={stats.onlineNow} color="text-cyan-400" />
-            <StatCard icon={BarChart3} label="Na mesa agora" value={stats.iaActiveNow} color="text-emerald-400" />
-            <StatCard icon={Crown} label="Contas VIP" value={stats.vip} color="text-amber-400" />
-            <StatCard icon={UserCheck} label="Membros" value={stats.members} color="text-zinc-300" />
-            {stats.managers != null && stats.managers > 0 && (
-              <StatCard icon={Medal} label="Gerentes" value={stats.managers} color="text-indigo-300" />
-            )}
-            <StatCard icon={Send} label="Pedidos VIP" value={stats.vipRequests} color="text-purple-300" />
-            <StatCard
-              icon={X}
-              label="Exonerações"
-              value={stats.vipRevocationRequests ?? revocationRequests.length}
-              color="text-red-300"
-            />
-          </div>
         )}
 
         {(canManageAccounts || canViewActive) && (
@@ -928,16 +896,6 @@ export default function Admin() {
         )}
       </div>
       <BottomNav />
-    </div>
-  );
-}
-
-function StatCard({ icon: Icon, label, value, color }) {
-  return (
-    <div className="bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
-      <Icon className="w-4 h-4 text-purple-400 mb-1" />
-      <p className={`text-2xl font-black ${color}`}>{value ?? 0}</p>
-      <p className="text-zinc-500 text-[10px] font-semibold leading-tight">{label}</p>
     </div>
   );
 }
