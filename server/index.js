@@ -1,23 +1,19 @@
-import { createApp } from './createApp.js';
+import { loadEnv } from '../scripts/load-env.mjs';
+
+// Antes de importar o resto, que lê as variáveis ao carregar
+loadEnv();
+
+const { createNodeApp } = await import('./createNodeApp.js');
 
 const PORT = process.env.PORT || 3001;
+const { httpServer, feed } = await createNodeApp();
 
-const { httpServer, casino, vercel } = await createApp({ vercel: false });
-
-if (vercel) {
-  console.error('server/index.js não deve correr em modo Vercel — usa api/index.js');
-  process.exit(1);
-}
-
-httpServer.listen(PORT, '0.0.0.0', async () => {
-  await casino.start();
-  const base = process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
-  console.log(`🎰 Sense Bot — Evolution Casino LIVE`);
-  console.log(`   ${base}`);
-  console.log(`   Auth: login → registo → aprovação VIP`);
+httpServer.listen(PORT, '0.0.0.0', () => {
+  feed.start();
+  console.log(`Sense Bot em ${process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`}`);
 });
 
 process.on('SIGINT', () => {
-  casino.stop();
+  feed.stop();
   process.exit(0);
 });

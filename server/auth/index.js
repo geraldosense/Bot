@@ -35,7 +35,12 @@ import {
 import { isManagerOrAbove } from './roleHierarchy.js';
 import { getDatabaseStatus } from './supabaseClient.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'bac-bo-bot-secret-change-in-production';
+const IS_HOSTED = !!(process.env.VERCEL || process.env.RENDER) || process.env.NODE_ENV === 'production';
+if (!process.env.JWT_SECRET && IS_HOSTED) {
+  // Sem isto, qualquer pessoa com acesso ao código podia criar sessões de Proprietário
+  throw new Error('Define JWT_SECRET nas variáveis de ambiente antes de publicar.');
+}
+const JWT_SECRET = process.env.JWT_SECRET || 'apenas-desenvolvimento-local';
 const JWT_EXPIRES = '7d';
 let adminSeeded = false;
 let storeInitPromise = null;
@@ -166,7 +171,7 @@ export function registerAuthRoutes(app) {
       res.json({
         token,
         user: fresh,
-        message: 'Conta criada! Explora o site — os robôs ficam disponíveis após aprovação VIP.',
+        message: 'Conta criada! A mesa ao vivo fica disponível após aprovação VIP.',
       });
     } catch (err) {
       res.status(400).json({ error: err.message });

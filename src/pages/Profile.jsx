@@ -1,22 +1,16 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Crown, Calendar, LogOut, User as UserIcon, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import BottomNav from '../components/BottomNav';
-import { VipStatusBanner } from '../components/VipLockedPanel';
+import SiteHeader from '../components/SiteHeader';
 import { getRoleLabel } from '../utils/roles';
 
 export default function Profile() {
-  const { user, logout, isVip, isAdmin, isOwner, isManager, refreshUser } = useAuth();
+  const { user, logout, isVip, refreshUser } = useAuth();
   const [checking, setChecking] = useState(false);
+  const pending = user?.vipRequest?.status === 'pending';
 
-  const memberSince = user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString('pt-PT')
-    : '—';
-
-  const roleLabel = getRoleLabel(user?.role);
-
-  const handleRefresh = async () => {
+  const check = async () => {
     setChecking(true);
     try {
       await refreshUser();
@@ -26,93 +20,41 @@ export default function Profile() {
   };
 
   return (
-    <div
-      className="min-h-screen pb-28"
-      style={{
-        background: 'radial-gradient(ellipse at 50% 0%, #0a1628 0%, #050505 50%, #000 100%)',
-      }}
-    >
-      <div className="max-w-lg mx-auto px-4 py-8">
-        <h1 className="text-center text-lg font-black text-white tracking-widest mb-6">
-          O MEU PERFIL
-        </h1>
-
-        {!isVip && (
-          <div className="mb-4 space-y-3">
-            <VipStatusBanner user={user} compact />
-            <button
-              onClick={handleRefresh}
-              disabled={checking}
-              className="w-full py-2.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-sm font-bold hover:bg-emerald-600/30 disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              <RefreshCw className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
-              {checking ? 'A verificar...' : 'Verificar aprovação VIP'}
-            </button>
-          </div>
-        )}
-
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-zinc-900/60 border border-zinc-700/50 rounded-2xl p-5 space-y-4"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/30">
-              <UserIcon className="w-7 h-7 text-white" />
-            </div>
-            <div>
-              <p className="text-white font-bold text-lg">{user?.name}</p>
-              <p className="text-zinc-400 text-sm">{user?.email}</p>
-            </div>
-          </div>
-
-          {isVip ? (
-            <div
-              className="rounded-xl p-4 border border-amber-500/40 text-center"
-              style={{ background: 'linear-gradient(135deg, rgba(217,119,6,0.15), rgba(180,83,9,0.1))' }}
-            >
-              <Crown className="w-8 h-8 text-amber-400 mx-auto mb-2" />
-              <p className="text-amber-300 font-black">{roleLabel || 'Membro VIP'}</p>
-              <p className="text-amber-200/70 text-xs mt-1">Acesso total aos robôs e sinais da IA</p>
-            </div>
-          ) : (
-            <div className="rounded-xl p-4 border border-zinc-700/50 bg-zinc-800/30 text-center">
-              <p className="text-zinc-300 font-bold text-sm">Conta standard</p>
-              <p className="text-zinc-500 text-xs mt-1">
-                Ainda não és VIP — os robôs dos casinos ficam bloqueados até aprovação.
+    <>
+      <SiteHeader />
+      <main className="page">
+        <div className="max-w-lg">
+          <h1 className="page-title break-words">{user?.name}</h1>
+          <dl className="mt-6 divide-y divide-zinc-800 border-y border-zinc-800">
+            {[
+              ['Email', user?.email],
+              ['Conta', getRoleLabel(user?.role)],
+              ['Membro desde', user?.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-PT') : '–'],
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-6 py-3.5">
+                <dt className="text-zinc-400">{label}</dt>
+                <dd className="m-0 min-w-0 break-words text-right font-semibold text-white">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {!isVip && (
+            <div className="mt-6">
+              <p className="leading-relaxed text-zinc-400">
+                {pending ? 'O teu pedido VIP está em análise.' : 'A mesa ao vivo abre quando o Proprietário aprovar a tua conta como VIP.'}{' '}
+                As simulações já estão disponíveis.
               </p>
+              <button type="button" className="btn-primary mt-4" onClick={check} disabled={checking}>
+                {checking ? 'A verificar' : 'Verificar aprovação'}
+              </button>
             </div>
           )}
-
-          <div className="flex items-center gap-3 bg-zinc-800/40 rounded-xl p-3">
-            <Calendar className="w-5 h-5 text-blue-400" />
-            <div>
-              <p className="text-white font-bold text-sm">{memberSince}</p>
-              <p className="text-zinc-500 text-xs">Membro desde</p>
-            </div>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/Support" className="btn-quiet no-underline">Ajuda</Link>
+            <button type="button" className="btn-quiet" onClick={logout}>Terminar sessão</button>
           </div>
-
-          {(isAdmin || isOwner) && (
-            <p className="text-purple-400 text-xs text-center font-bold">
-              {isOwner
-                ? '👑 Proprietário — controlo absoluto, geres gerentes e admins (nunca podes ser exonerado)'
-                : isManager
-                  ? '🎖 Gerente — aprovas VIP, exonerações e geres admins (superior aos admins, abaixo do Proprietário)'
-                  : '🛡️ Admin — podes solicitar VIP ou exoneração com aprovação do Proprietário ou Gerente'}
-            </p>
-          )}
-        </motion.div>
-
-        <button
-          onClick={logout}
-          className="w-full mt-6 py-3.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white font-bold flex items-center justify-center gap-2 transition-colors"
-        >
-          <LogOut className="w-5 h-5" />
-          Terminar Sessão
-        </button>
-      </div>
-
+        </div>
+      </main>
       <BottomNav />
-    </div>
+    </>
   );
 }

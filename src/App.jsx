@@ -2,9 +2,9 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute, GuestRoute, AdminRoute } from './components/ProtectedRoute';
 import Auth from './pages/Auth';
-import PendingAccess from './pages/PendingAccess';
 import Dashboard from './pages/Dashboard';
-import BacBo from './pages/BacBo';
+import Lab from './pages/Lab';
+import Banca from './pages/Banca';
 import Profile from './pages/Profile';
 import Support from './pages/Support';
 import Admin from './pages/Admin';
@@ -31,33 +31,36 @@ export default function App() {
           }
         />
         <Route
-          path="/pending"
-          element={
-            <ProtectedRoute requireVip={false}>
-              <PendingAccess />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/Dashboard"
           element={
-            <ProtectedRoute requireVip={false}>
+            <ProtectedRoute>
               <Dashboard />
             </ProtectedRoute>
           }
         />
         <Route
-          path="/BacBo"
+          path="/Lab"
           element={
-            <ProtectedRoute requireVip>
-              <BacBo />
+            <ProtectedRoute>
+              <Lab />
             </ProtectedRoute>
           }
         />
         <Route
+          path="/Banca"
+          element={
+            <ProtectedRoute>
+              <Banca />
+            </ProtectedRoute>
+          }
+        />
+        {/* Endereços antigos */}
+        <Route path="/BacBo" element={<Navigate to="/Dashboard" replace />} />
+        <Route path="/pending" element={<Navigate to="/Dashboard" replace />} />
+        <Route
           path="/Profile"
           element={
-            <ProtectedRoute requireVip={false}>
+            <ProtectedRoute>
               <Profile />
             </ProtectedRoute>
           }
@@ -65,7 +68,7 @@ export default function App() {
         <Route
           path="/Support"
           element={
-            <ProtectedRoute requireVip={false}>
+            <ProtectedRoute>
               <Support />
             </ProtectedRoute>
           }

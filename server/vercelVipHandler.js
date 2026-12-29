@@ -1,50 +1,20 @@
 import { requireVipUser, sendJson, handleError, resolveVercelPath } from './vercelHttp.js';
-import { getVipSnapshot, runVipSync } from './vercelVip.js';
+import { RoundsFeed } from './roundsFeed.js';
 import { touchLastSeen } from './auth/userStore.js';
 
+const feed = new RoundsFeed();
+const MAX_AGE_MS = 3000;
+
 export async function handleVipRequest(req, res) {
-  const path = resolveVercelPath(req, '/api');
-  const method = req.method || 'GET';
-
   try {
-    if (method === 'GET' && path === '/api/snapshot') {
-      const user = await requireVipUser(req);
-      touchLastSeen(user.id).catch(() => {});
-      const snapshot = await getVipSnapshot({ forceFresh: true });
-      return sendJson(res, 200, snapshot);
+    const path = resolveVercelPath(req, '/api');
+    if ((req.method || 'GET') !== 'GET' || path !== '/api/rounds') {
+      return sendJson(res, 404, { error: 'Rota API não encontrada' });
     }
-
-    if (method === 'GET' && path === '/api/signals') {
-      await requireVipUser(req);
-      const snap = await getVipSnapshot({ forceFresh: true });
-      return sendJson(res, 200, {
-        current: snap.signal,
-        history: snap.history,
-        scoreboard: snap.scoreboard,
-        monitoring: snap.monitoring,
-        syncedAt: snap.syncedAt,
-      });
-    }
-
-    if (method === 'GET' && path === '/api/scoreboard') {
-      await requireVipUser(req);
-      const snap = await getVipSnapshot();
-      return sendJson(res, 200, snap.scoreboard);
-    }
-
-    if (method === 'GET' && path === '/api/rounds') {
-      await requireVipUser(req);
-      const snap = await getVipSnapshot();
-      return sendJson(res, 200, snap.rounds || []);
-    }
-
-    if (method === 'POST' && path === '/api/analyze') {
-      await requireVipUser(req);
-      const snapshot = await runVipSync();
-      return sendJson(res, 200, { ok: true, snapshot });
-    }
-
-    return sendJson(res, 404, { error: 'Rota API não encontrada' });
+    const user = await requireVipUser(req);
+    touchLastSeen(user.id).catch(() => {});
+    const age = feed.updatedAt ? Date.now() - Date.parse(feed.updatedAt) : Infinity;
+    return sendJson(res, 200, age < MAX_AGE_MS ? feed.snapshot() : await feed.refresh());
   } catch (err) {
     handleError(res, err);
   }

@@ -25,5 +25,5 @@ services:
         sync: false
       - key: CASINO_SUPABASE_URL
         sync: false
-      - key: SUPABASE_KEY
+      - key: CASINO_SUPABASE_KEY
         sync: false

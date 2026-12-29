@@ -57,7 +57,7 @@ export async function handleAuthRequest(req, res) {
       return sendJson(res, 200, {
         token: signToken(fresh),
         user: fresh,
-        message: 'Conta criada! Explora o site — os robôs ficam disponíveis após aprovação VIP.',
+        message: 'Conta criada! A mesa ao vivo fica disponível após aprovação VIP.',
       });
     }
 

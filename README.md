@@ -1,86 +1,47 @@
 # Sense Bot
 
-Robô de inteligência artificial desenvolvido por **Geraldo Sense** para acompanhar a mesa **Evolution Bac Bo** ao vivo — com placar diário, sinais, catalogador e gestão de contas VIP.
+Estatística e simulação do **Bac Bo**, por Geraldo Sense. Mostra as probabilidades reais, põe à prova os padrões
+do manual e simula o que os gales fazem à banca, sempre com dinheiro fictício.
 
-**Site:** https://sense-bot-f2yw.onrender.com
+A app **não prevê resultados nem dá sinais**: cada ronda são dados novos e o histórico não a influencia.
 
----
+## Páginas
 
-## O que aparece no telemóvel
+| Página | O que faz | Quem vê |
+|---|---|---|
+| Mesa | Probabilidades, registo das rondas, o que saiu face ao esperado | Todos (rondas reais: VIP) |
+| Padrões | Testa 16 regras do manual em até 1 milhão de rondas | Todos (rondas reais: VIP) |
+| Banca | Simula 3000 sessões com gales e guarda limites de perda e tempo | Todos |
+| Ajuda e Perfil | Perguntas frequentes e conta | Todos |
+| Gestão | Contas e aprovações VIP | Admin, Gerente, Proprietário |
 
-### Cabeçalho
-- Logo **Sense Bot**
-- Estado da ligação: **Online** (VIP) ou **Sem VIP**
-
-### Placar do dia
-Três separadores no topo:
-
-| Separador | Conteúdo |
-|-----------|----------|
-| **PLACAR DO DIA** | Verdes · Perdas · Acertividade (%) |
-| **SIMULADOR DE LUCRO** | Simulação com valor de aposta |
-| **BANCA** | Banca inicial, aposta base e banca atual |
-
-Texto de apoio: *Histórico do robô · X jogadas · perda só após esgotar entrada e gales*
-
-Meta **IA Premium — 90%+** de acertividade diária.
-
-### Jogos
-Filtros: **Todos** · Cartas · Crash · Roleta
-
-| Jogo | Estado |
-|------|--------|
-| **Bac Bo** | Ao vivo — **toque no card para abrir o robô** |
-| Football Studio Dice | Em breve |
-| Aviator | Em breve |
-| Roleta | Em breve |
-
-### Abas principais
-- **Sinais** — histórico recente (ACERTADO / PERDIDO) com aposta e sequência
-- **Catalogador** — grelha visual dos resultados da mesa
-- **Histórico** — todas as jogadas do dia
-
-### Robô Bac Bo (página dedicada)
-Abre ao tocar no card **Bac Bo** ou em *Abrir robô do Bac Bo*:
-- Painel ao vivo com probabilidades Jogador · Empate · Casa
-- Sinais confirmados com gales (1°, 2° e 3°)
-- Alertas de **acerto** e **perda** (quando esgotam os gales)
-- Placar e assertividade em tempo real
-
-### Menu inferior
-**Sinais** · **Suporte** · **Perfil** · **Proprietário** (administradores)
-
----
-
-## Acesso VIP
-
-1. Registo no site  
-2. Exploração da plataforma (área pública)  
-3. Aprovação VIP pelo **Proprietário**  
-4. Acesso completo ao robô Bac Bo e sinais ao vivo  
-
-| Perfil | Acesso |
-|--------|--------|
-| Membro | Site, perfil e suporte |
-| VIP | Robô Bac Bo e sinais ao vivo |
-| Admin | Solicita VIP ou exoneração (Proprietário aprova) |
-| Proprietário | Controlo total e lista de registados |
-
----
-
-## Desenvolvimento local
+## Correr no computador
 
 ```bash
 npm install
-npm run dev
+cp .env.example .env   # preenche o proprietário no primeiro arranque
+npm run dev            # http://localhost:5173
+npm test
 ```
 
-Produção local:
+## Onde está cada coisa
 
-```bash
-npm run go-live
+```
+shared/bacbo/   cálculos puros: odds, patterns, backtest, bankroll, stats
+src/workers/    simulações fora do ecrã principal
+src/pages/      Mesa (Dashboard), Lab, Banca, Support, Profile, Admin, Auth
+server/         API Express, contas e leitura das rondas (roundsFeed.js)
+api/            os mesmos pontos de acesso para a Vercel
+test/           testes dos cálculos
 ```
 
----
+Para acrescentar um padrão, junta uma entrada em `shared/bacbo/patterns.js`; aparece logo na página Padrões.
 
-*Geraldo Sense — Sense Bot © 2026*
+## Números de referência
+
+| Aposta | Probabilidade | Retorno |
+|---|---|---|
+| Azul ou Vermelho | 44,37% | 98,87% |
+| Empate | 11,27% | 95,52% |
+
+Com 3 gales, apostar ao acaso acerta 90,4% das entradas. Uma falha completa custa 15 apostas base.

@@ -177,8 +177,8 @@ async function migrateFileUsersToSupabase() {
 export async function seedSuperAdmin() {
   await initUserStore();
 
-  const email = (process.env.SUPER_ADMIN_EMAIL || (IS_VERCEL ? '' : 'senseoliveira6@gmail.com')).toLowerCase();
-  const password = process.env.SUPER_ADMIN_PASSWORD || (IS_VERCEL ? '' : '12sense12');
+  const email = (process.env.SUPER_ADMIN_EMAIL || '').toLowerCase();
+  const password = process.env.SUPER_ADMIN_PASSWORD || '';
   const name = process.env.SUPER_ADMIN_NAME || 'Sense Oliveira';
 
   if (!email) {

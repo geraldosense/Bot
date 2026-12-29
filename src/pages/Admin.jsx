@@ -50,7 +50,7 @@ function ActivityBadge({ activity }) {
     return (
       <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
         <Circle className="w-2 h-2 fill-emerald-400 text-emerald-400" />
-        IA activa
+        Na mesa
       </span>
     );
   }
@@ -288,7 +288,7 @@ export default function Admin() {
   };
 
   const revoke = async (id, name) => {
-    if (!confirm(`Remover VIP de ${name || 'este utilizador'}? Perde acesso aos robôs.`)) return;
+    if (!confirm(`Remover VIP de ${name || 'este utilizador'}? Perde acesso à mesa ao vivo.`)) return;
     try {
       const d = await fetchJson(`/api/admin/users/${id}/revoke-vip`, {
         method: 'POST',
@@ -575,7 +575,7 @@ export default function Admin() {
           <div className="grid grid-cols-2 gap-2">
             <StatCard icon={Users} label="Contas registadas" value={stats.total} color="text-white" />
             <StatCard icon={Activity} label="Online agora" value={stats.onlineNow} color="text-cyan-400" />
-            <StatCard icon={BarChart3} label="IA activa agora" value={stats.iaActiveNow} color="text-emerald-400" />
+            <StatCard icon={BarChart3} label="Na mesa agora" value={stats.iaActiveNow} color="text-emerald-400" />
             <StatCard icon={Crown} label="Contas VIP" value={stats.vip} color="text-amber-400" />
             <StatCard icon={UserCheck} label="Membros" value={stats.members} color="text-zinc-300" />
             {stats.managers != null && stats.managers > 0 && (
@@ -600,7 +600,7 @@ export default function Admin() {
             <div className="flex items-center justify-between gap-2 mb-2">
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-emerald-400" />
-                <span className="text-white font-bold text-sm">Utilizadores na IA agora</span>
+                <span className="text-white font-bold text-sm">Utilizadores na mesa agora</span>
               </div>
               {stats && (
                 <span className="text-emerald-400 text-xs font-bold">
@@ -609,7 +609,7 @@ export default function Admin() {
               )}
             </div>
             <p className="text-3xl font-black text-emerald-400">{stats?.iaActiveNow ?? iaActive.length}</p>
-            <p className="text-zinc-500 text-xs">VIP ligados aos sinais ao vivo</p>
+            <p className="text-zinc-500 text-xs">VIP ligados à mesa ao vivo</p>
             {iaActive.length > 0 ? (
               <div className="mt-3 space-y-2 max-h-40 overflow-y-auto">
                 {iaActive.map((u) => (
@@ -626,7 +626,7 @@ export default function Admin() {
                 ))}
               </div>
             ) : (
-              <p className="text-zinc-600 text-xs mt-3">Nenhum utilizador na IA neste momento.</p>
+              <p className="text-zinc-600 text-xs mt-3">Ninguém ligado à mesa neste momento.</p>
             )}
           </motion.div>
         )}
@@ -790,7 +790,7 @@ export default function Admin() {
                         Permissões
                       </p>
                       <label className="flex items-center justify-between text-sm">
-                        <span className="text-zinc-300">Ver IA activa</span>
+                        <span className="text-zinc-300">Ver quem está na mesa</span>
                         <input
                           type="checkbox"
                           checked={!!u.permissions?.can_view_active_users}
@@ -1002,7 +1002,7 @@ function AccountRow({ user, children, compact = false }) {
             <p className="text-zinc-400">{formatDateTime(user.activity?.lastSeenAt || user.lastSeenAt)}</p>
           </div>
           <div>
-            <p className="text-zinc-600 uppercase font-bold tracking-wide">Estado IA</p>
+            <p className="text-zinc-600 uppercase font-bold tracking-wide">Estado na mesa</p>
             <p className={user.activity?.usingIa ? 'text-emerald-400 font-bold' : 'text-zinc-500'}>
               {user.activity?.usingIa
                 ? `${user.activity.iaConnections} ligação(ões)`

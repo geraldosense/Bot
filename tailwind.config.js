@@ -3,24 +3,27 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      fontFamily: { sans: ['"Schibsted Grotesk"', 'system-ui', 'sans-serif'] },
       colors: {
-        player: '#2563EB',
-        banker: '#DC2626',
-        tie: '#CA8A04',
-      },
-      animation: {
-        'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
-        shimmer: 'shimmer 3s linear infinite',
-      },
-      keyframes: {
-        'pulse-glow': {
-          '0%, 100%': { boxShadow: '0 0 20px rgba(34, 197, 94, 0.3)' },
-          '50%': { boxShadow: '0 0 40px rgba(34, 197, 94, 0.6)' },
+        // Cartão de registo da mesa
+        card: { DEFAULT: '#EDF2F8', line: '#CBD6E4', soft: '#DFE7F1' },
+        ink: { DEFAULT: '#0E1D33', soft: '#4A5D78' },
+        player: '#2456C7',
+        banker: '#C8283C',
+        tie: '#A87400',
+        // Toda a app usa estes tons: mudar aqui muda todas as páginas
+        zinc: {
+          300: '#D3DCE8',
+          400: '#B4C1D4',
+          500: '#98A9C2',
+          600: '#8A9CB7',
+          700: '#33507A',
+          800: '#223A5C',
+          900: '#152843',
+          950: '#0E1D33',
         },
-        shimmer: {
-          '0%': { transform: 'translateX(-100%)' },
-          '100%': { transform: 'translateX(200%)' },
-        },
+        purple: { 300: '#B7D0F7', 400: '#93B9F2', 500: '#4C84DA', 600: '#2B66C4', 900: '#1B3B6B' },
+        indigo: { 300: '#B7D0F7', 400: '#93B9F2', 500: '#4C84DA', 600: '#2B66C4' },
       },
     },
   },

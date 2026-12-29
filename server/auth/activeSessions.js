@@ -1,4 +1,4 @@
-/** Rastreia utilizadores VIP activos na IA (WebSocket) */
+/** Rastreia utilizadores VIP ligados à mesa ao vivo (WebSocket) */
 export class ActiveSessions {
   constructor() {
     /** @type {Map<string, { userId, email, name, role, connectedAt, lastSeen, ws }>} */

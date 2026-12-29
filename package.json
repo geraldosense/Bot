@@ -1,6 +1,6 @@
 {
   "name": "bac-bo-bot",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +11,7 @@
     "dev:server": "node server/index.js",
     "dev:client": "vite --host",
     "build": "vite build",
+    "test": "node --test test/*.test.js",
     "start": "node server/index.js",
     "vercel-build": "vite build",
     "live": "npm run build && node server/index.js",

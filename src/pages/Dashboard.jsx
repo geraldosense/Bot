@@ -1,278 +1,124 @@
-import React, { useEffect, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Wifi, WifiOff } from 'lucide-react';
-import { useWebSocket } from '../hooks/useWebSocket';
-import { useResultAlerts } from '../hooks/useResultAlerts';
-import HistoryGrid from '../components/HistoryGrid';
-import SignalHistory from '../components/SignalHistory';
-import SignalResultAlert from '../components/SignalResultAlert';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ODDS } from '../../shared/bacbo/odds.js';
+import { randomSeed, simulateRounds } from '../../shared/bacbo/random.js';
+import { fairness, longestStreak } from '../../shared/bacbo/stats.js';
+import BigRoad from '../components/BigRoad';
 import BottomNav from '../components/BottomNav';
-import GameCard from '../components/GameCard';
-import DailyScoreboardPanel from '../components/DailyScoreboardPanel';
-import MemberDashboard from '../components/MemberDashboard';
+import HelpNote from '../components/HelpNote';
+import OutcomeShares from '../components/OutcomeShares';
 import SiteHeader from '../components/SiteHeader';
-import { useAuth } from '../context/AuthContext';
-import { normalizeScoreboard, formatWinRate } from '../utils/scoreboard';
+import { useLiveRounds } from '../hooks/useLiveRounds';
+import { formatPercent } from '../utils/format';
 
-const GAMES = [
-  {
-    id: 'bac-bo',
-    name: 'Bac Bo',
-    image: '/games/bac-bo.png',
-    path: '/BacBo',
-    type: 'bacbo',
-    category: 'Cartas',
-    confidence: '95%',
-    hot: true,
-  },
-  {
-    id: 'football-studio',
-    name: 'Football Studio Dice',
-    image: '/games/football-studio.png',
-    path: '#',
-    type: 'football',
-    category: 'Cartas',
-    confidence: '92%',
-    hot: true,
-    disabled: true,
-  },
-  {
-    id: 'aviator',
-    name: 'Aviator',
-    image: '/games/aviator.png',
-    path: '#',
-    type: 'aviator',
-    category: 'Crash',
-    confidence: '88%',
-    hot: false,
-    disabled: true,
-  },
-  {
-    id: 'roulette',
-    name: 'Roleta',
-    image: '/games/roleta.png',
-    path: '#',
-    type: 'roulette',
-    category: 'Roleta',
-    confidence: '90%',
-    hot: false,
-    disabled: true,
-  },
-];
+const DEMO_ROUNDS = 200;
 
-const CATEGORIES = ['all', 'Cartas', 'Crash', 'Roleta'];
+const SOURCE_NOTE = {
+  loading: 'A ligar à mesa. Enquanto isso, vês rondas simuladas.',
+  offline: 'Sem ligação à mesa ao vivo. Estas rondas são simuladas com dados justos.',
+  unconfigured: 'A mesa ao vivo não está configurada. Estas rondas são simuladas com dados justos.',
+  locked: 'Rondas simuladas com dados justos. A mesa ao vivo abre quando a tua conta for aprovada como VIP.',
+};
+
+const VERDICT = {
+  few: 'Ainda há poucas rondas para avaliar a mesa.',
+  normal: 'Desvios deste tamanho são normais: a mesa comporta-se como dados justos.',
+  unusual: 'Desvio raro nesta amostra. Pode acontecer por acaso; confirma com mais rondas antes de tirar conclusões.',
+};
 
 export default function Dashboard() {
-  const { user, isVip } = useAuth();
-
-  if (!isVip) {
-    return <MemberDashboard user={user} />;
-  }
-
-  return <VipDashboard />;
-}
-
-function VipDashboard() {
-  const navigate = useNavigate();
-  const { alert, dismiss, handlePlayResult, handleHistory, handleSnapshot } = useResultAlerts();
-  const { connected, snapshot, refreshHistory } = useWebSocket({
-    onPlayResult: handlePlayResult,
-    onHistory: handleHistory,
-    onSnapshot: handleSnapshot,
-  });
-  const [selectedGame, setSelectedGame] = React.useState(GAMES[0]);
-  const [category, setCategory] = React.useState('all');
-  const [tab, setTab] = React.useState('sinais');
-
-  useEffect(() => {
-    if (!connected) return undefined;
-    if (tab !== 'sinais' && tab !== 'historico') return undefined;
-    refreshHistory();
-    const timer = setInterval(refreshHistory, 5000);
-    return () => clearInterval(timer);
-  }, [connected, tab, refreshHistory]);
-
-  const handleGameSelect = (game) => {
-    if (game.disabled) return;
-    setSelectedGame(game);
-    if (game.type === 'bacbo' && game.path) {
-      navigate(game.path);
-    }
-  };
-
-  const isLiveGame = selectedGame.type === 'bacbo' && !selectedGame.disabled;
-
-  const displayScoreboard = useMemo(
-    () => (isLiveGame ? snapshot.scoreboard : normalizeScoreboard()),
-    [isLiveGame, snapshot.scoreboard],
-  );
-
-  const maxGales = snapshot.rawSignal?.gales ?? snapshot.signal?.gales ?? 3;
-
-  const filteredGames = GAMES.filter(
-    (g) => category === 'all' || g.category === category,
-  );
+  const feed = useLiveRounds();
+  const [seed, setSeed] = useState(randomSeed);
+  const demo = useMemo(() => simulateRounds(DEMO_ROUNDS, seed), [seed]);
+  const live = feed.status === 'live';
+  const rounds = live ? feed.rounds : demo;
+  const table = useMemo(() => ({ ...fairness(rounds), streak: longestStreak(rounds) }), [rounds]);
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-28">
-      <SignalResultAlert alert={alert} onDismiss={dismiss} />
+    <>
+      <SiteHeader>
+        <span className={`rounded-md px-3 py-1.5 text-sm font-bold ${live ? 'bg-emerald-300 text-ink' : 'bg-zinc-800 text-zinc-300'}`}>
+          {live ? 'Mesa ao vivo' : 'Demonstração'}
+        </span>
+      </SiteHeader>
 
-      <SiteHeader
-        theme="vip"
-        rightSlot={
-          <div
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-              connected
-                ? 'bg-green-500/20 text-green-300 border border-green-500/40'
-                : 'bg-zinc-700/40 text-zinc-400 border border-zinc-600/40'
-            }`}
-          >
-            {connected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-            {connected ? 'Online' : 'Offline'}
-          </div>
-        }
-      />
+      <main className="page">
+        <h1 className="page-title">Cada ronda começa do zero</h1>
+        <p className="lead">
+          Os dados não se lembram da ronda anterior. Seja qual for o desenho no registo, a próxima tem sempre as mesmas
+          hipóteses.
+        </p>
 
-      <div className="max-w-4xl mx-auto px-4 py-4 space-y-4">
-        <DailyScoreboardPanel
-          scoreboard={displayScoreboard}
-          gameName={selectedGame.name}
-          live={isLiveGame && connected && snapshot.casinoConnected}
-          maxGales={maxGales}
-          disabled={!isLiveGame}
-        />
-
-        <div>
-          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
-                  category === cat
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
-                }`}
-              >
-                {cat === 'all' ? 'Todos' : cat}
-              </button>
+        <section className="sheet mt-6 overflow-hidden" aria-label="Mesa">
+          <div className="grid grid-cols-3 border-b border-card-line">
+            {[
+              ['Azul', ODDS.Player, 'bg-player'],
+              ['Empate', ODDS.Tie, 'bg-tie'],
+              ['Vermelho', ODDS.Banker, 'bg-banker'],
+            ].map(([label, odds, color]) => (
+              <div key={label} className="border-l border-card-line px-3 py-4 first:border-l-0 sm:px-6">
+                <div className="flex items-center gap-2 text-sm font-semibold text-ink-soft">
+                  <span className={`h-2.5 w-2.5 rounded-full ${color}`} aria-hidden="true" />
+                  {label}
+                </div>
+                <div className="mt-1 text-2xl font-extrabold tracking-tight sm:text-4xl">{formatPercent(odds)}</div>
+              </div>
             ))}
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-            {filteredGames.map((game) => (
-              <GameCard
-                key={game.id}
-                game={game}
-                selected={selectedGame.id === game.id}
-                onSelect={handleGameSelect}
-                opensRobot={game.type === 'bacbo' && !game.disabled}
-                liveAssertivity={
-                  game.type === 'bacbo' && displayScoreboard.meetsTarget
-                    ? formatWinRate(displayScoreboard.winRate)
-                    : null
-                }
-              />
-            ))}
+          <BigRoad rounds={rounds} />
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-card-line px-4 py-3 text-sm text-ink-soft sm:px-6">
+            <span className="flex items-center gap-2">
+              <span className="h-4 w-4 rounded-full border-[3px] border-player" aria-hidden="true" /> Azul
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-4 w-4 rounded-full bg-banker" aria-hidden="true" /> Vermelho
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="block h-0.5 w-5 -rotate-45 bg-ink" aria-hidden="true" /> Empate a seguir
+            </span>
           </div>
-        </div>
+        </section>
 
-        <div className="flex gap-2 bg-zinc-900/50 p-1 rounded-xl">
-          {['sinais', 'catalogador', 'historico'].map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${
-                tab === t
-                  ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/30'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              {t === 'sinais' ? 'Sinais' : t === 'catalogador' ? 'Catalogador' : 'Histórico'}
+        {!live && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <p className="m-0 max-w-[60ch] text-sm text-zinc-400">{SOURCE_NOTE[feed.status]}</p>
+            <button type="button" className="btn-quiet" onClick={() => setSeed(randomSeed())}>
+              Simular outra mesa
             </button>
-          ))}
+          </div>
+        )}
+
+        <div className="mt-10 grid gap-8 md:grid-cols-[3fr_2fr]">
+          <section>
+            <h2 className="section-title">O que saiu e o que era esperado</h2>
+            <div className="sheet mt-4 p-5 sm:p-6">
+              <OutcomeShares counts={table.counts} total={table.n} />
+              <p className="mb-0 mt-5 text-sm leading-relaxed text-ink-soft">
+                {table.n} rondas; a maior série teve {table.streak} da mesma cor. {VERDICT[table.verdict]} A linha escura
+                marca o valor esperado.
+              </p>
+            </div>
+          </section>
+
+          <section>
+            <h2 className="section-title">Experimenta sem dinheiro</h2>
+            <p className="mt-4 leading-relaxed text-zinc-400">
+              Testa os padrões do manual em um milhão de rondas e vê se algum acerta mais do que o acaso.
+            </p>
+            <Link to="/Lab" className="btn-primary mt-4 w-full no-underline">
+              Testar padrões
+            </Link>
+            <p className="mt-6 leading-relaxed text-zinc-400">
+              Simula milhares de sessões e vê o que os gales fazem à banca.
+            </p>
+            <Link to="/Banca" className="btn-quiet mt-4 w-full no-underline">
+              Simular banca
+            </Link>
+          </section>
         </div>
-
-        {tab === 'sinais' && isLiveGame && (
-          <div className="space-y-4">
-            <SignalHistory
-              history={snapshot.history}
-              scoreboard={snapshot.scoreboard}
-              variant="robot"
-              limit={12}
-              live={connected && snapshot.casinoConnected}
-            />
-
-            <Link
-              to="/BacBo"
-              className="block w-full text-center py-3.5 rounded-xl text-white font-bold text-sm hover:opacity-90 transition-opacity"
-              style={{
-                background: 'linear-gradient(135deg, #14532D, #052E16)',
-                boxShadow: '0 4px 16px rgba(20, 83, 45, 0.4)',
-              }}
-            >
-              Abrir robô do Bac Bo
-            </Link>
-          </div>
-        )}
-
-        {tab === 'sinais' && !isLiveGame && (
-          <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-8 text-center">
-            <p className="text-zinc-400 text-sm">
-              A IA para <span className="text-white font-bold">{selectedGame.name}</span> estará
-              disponível em breve.
-            </p>
-            <p className="text-zinc-600 text-xs mt-2">
-              Selecione Bac Bo para sinais ao vivo da mesa Evolution.
-            </p>
-          </div>
-        )}
-
-        {tab === 'catalogador' && isLiveGame && (
-          <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
-            <HistoryGrid rounds={snapshot.rounds} />
-          </div>
-        )}
-
-        {tab === 'catalogador' && !isLiveGame && (
-          <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-8 text-center text-zinc-500 text-sm">
-            Catalogador disponível apenas para Bac Bo.
-          </div>
-        )}
-
-        {tab === 'historico' && isLiveGame && (
-          <div className="space-y-4">
-            <SignalHistory
-              history={snapshot.history}
-              scoreboard={snapshot.scoreboard}
-              variant="robot"
-              title="HISTÓRICO COMPLETO"
-              limit={200}
-              defaultExpanded
-              showVerMais={false}
-              maxHeight={640}
-              live={connected && snapshot.casinoConnected}
-            />
-            <Link
-              to="/BacBo"
-              className="block w-full text-center py-3.5 rounded-xl text-white font-bold text-sm hover:opacity-90 transition-opacity"
-              style={{
-                background: 'linear-gradient(135deg, #14532D, #052E16)',
-                boxShadow: '0 4px 16px rgba(20, 83, 45, 0.4)',
-              }}
-            >
-              Abrir robô do Bac Bo
-            </Link>
-          </div>
-        )}
-
-        {tab === 'historico' && !isLiveGame && (
-          <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-8 text-center text-zinc-500 text-sm">
-            Histórico disponível apenas para Bac Bo.
-          </div>
-        )}
-      </div>
+        <HelpNote />
+      </main>
       <BottomNav />
-    </div>
+    </>
   );
 }
