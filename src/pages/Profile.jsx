@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import BottomNav from '../components/BottomNav';
-import SiteHeader from '../components/SiteHeader';
 import { getRoleLabel } from '../utils/roles';
 
 function formatDate(value, withTime = false) {
@@ -25,7 +24,6 @@ export default function Profile() {
 
   return (
     <>
-      <SiteHeader />
       <main className="page">
         <div className="max-w-lg">
           <h1 className="page-title break-words">{user?.name}</h1>
@@ -47,7 +45,7 @@ export default function Profile() {
             <div className="mt-6">
               <p className="leading-relaxed text-zinc-400">
                 {pending ? 'O teu pedido VIP está em análise.' : 'A mesa ao vivo abre quando o Proprietário aprovar a tua conta como VIP.'}{' '}
-                Até lá, vês rondas simuladas.
+                
               </p>
               <button type="button" className="btn-primary mt-4" onClick={check} disabled={checking}>
                 {checking ? 'A verificar' : 'Verificar aprovação'}

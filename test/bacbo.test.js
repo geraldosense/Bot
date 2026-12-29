@@ -6,6 +6,7 @@ import { backtestRounds, backtestSimulated, entryHistory } from '../shared/bacbo
 import { simulateRounds } from '../shared/bacbo/random.js';
 import { bigRoad, fairness } from '../shared/bacbo/stats.js';
 import { siteReport } from '../src/utils/siteReport.js';
+import { feedState } from '../src/utils/feedState.js';
 import { formatMoney } from '../src/utils/format.js';
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
@@ -90,4 +91,13 @@ test('tabela de gestão calcula percentagens sobre as contas', () => {
 test('valores negativos mostram o sinal de menos', () => {
   assert.equal(formatMoney(-50, { sign: true }), '−50,00 €');
   assert.equal(formatMoney(50, { sign: true }), '+50,00 €');
+});
+
+test('só diz ao vivo quando chegam rondas recentes', () => {
+  const now = Date.parse('2026-12-29T12:00:00Z');
+  const feed = (at) => ({ status: 'live', rounds: [{ id: 1, outcome: 'Tie', at }] });
+  assert.equal(feedState(feed('2026-12-29T11:59:30Z'), now).kind, 'live');
+  assert.equal(feedState(feed('2026-12-29T11:50:00Z'), now).kind, 'stale');
+  assert.equal(feedState({ status: 'live', rounds: [] }, now).kind, 'offline');
+  assert.equal(feedState({ status: 'unconfigured', rounds: [] }, now).kind, 'unconfigured');
 });

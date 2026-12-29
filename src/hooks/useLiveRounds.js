@@ -3,7 +3,7 @@ import { useAuth, authHeaders } from '../context/AuthContext';
 import { fetchJson } from '../lib/api';
 
 const USE_POLLING = import.meta.env.VITE_SIGNAL_MODE === 'poll';
-const POLL_MS = 5000;
+const POLL_MS = 2000;
 
 function socketUrl(token) {
   const { protocol, hostname, host } = window.location;

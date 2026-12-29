@@ -3,7 +3,7 @@ import { bigRoad } from '../../shared/bacbo/stats.js';
 
 const ROWS = 6;
 const CELL = 26;
-const COLOR = { Player: '#2456C7', Banker: '#C8283C' };
+const COLOR = { Player: '#1F4FC4', Banker: '#C4202F' };
 
 /** Coloca as séries em grelha; as que passam de 6 viram para a direita. */
 function layout(columns) {
@@ -48,7 +48,7 @@ export default function BigRoad({ rounds, minColumns = 34, label = 'Registo das 
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label}: ${rounds.length} rondas`} className="block">
         <defs>
           <pattern id="road-grid" width={CELL} height={CELL} patternUnits="userSpaceOnUse">
-            <path d={`M ${CELL} 0 L 0 0 0 ${CELL}`} fill="none" stroke="#CBD6E4" />
+            <path d={`M ${CELL} 0 L 0 0 0 ${CELL}`} fill="none" stroke="#CBD8CC" />
           </pattern>
         </defs>
         <rect width={width} height={height} fill="url(#road-grid)" />
@@ -59,8 +59,8 @@ export default function BigRoad({ rounds, minColumns = 34, label = 'Registo das 
             <g key={m.id}>
               <title>{`${m.outcome === 'Player' ? 'Azul' : 'Vermelho'}${m.ties ? `, seguido de ${m.ties} empate${m.ties > 1 ? 's' : ''}` : ''}`}</title>
               {/* Azul é anel, vermelho é cheio: distinguem-se sem depender da cor */}
-              <circle cx={x} cy={y} r={m.outcome === 'Player' ? 8 : 9.5} fill={m.outcome === 'Player' ? '#EDF2F8' : COLOR.Banker} stroke={COLOR[m.outcome]} strokeWidth={m.outcome === 'Player' ? 3.5 : 0} />
-              {m.ties > 0 && <line x1={x - 9} y1={y + 9} x2={x + 9} y2={y - 9} stroke="#0E1D33" strokeWidth="2.5" />}
+              <circle cx={x} cy={y} r={m.outcome === 'Player' ? 8 : 9.5} fill={m.outcome === 'Player' ? '#F1F5F0' : COLOR.Banker} stroke={COLOR[m.outcome]} strokeWidth={m.outcome === 'Player' ? 3.5 : 0} />
+              {m.ties > 0 && <line x1={x - 9} y1={y + 9} x2={x + 9} y2={y - 9} stroke="#0B2A1D" strokeWidth="2.5" />}
             </g>
           );
         })}

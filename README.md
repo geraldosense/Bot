@@ -9,7 +9,7 @@ A app **não prevê resultados nem dá sinais**: cada ronda são dados novos e o
 
 | Página | O que faz | Quem vê |
 |---|---|---|
-| Entradas | Registo das rondas e histórico do que cada padrão teria jogado, com o resultado | Todos (rondas reais: VIP) |
+| Entradas | Registo das rondas e histórico do que cada padrão teria jogado, com o resultado | Todos (rondas da mesa: VIP) |
 | Como funciona | O que a app faz, as probabilidades e o custo dos gales | Todos |
 | Perfil | Dados da conta e data de entrada | Todos |
 | Gestão | Tabela de percentagens do site, contas e aprovações VIP | Admin, Gerente, Proprietário |

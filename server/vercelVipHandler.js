@@ -3,7 +3,7 @@ import { RoundsFeed } from './roundsFeed.js';
 import { touchLastSeen } from './auth/userStore.js';
 
 const feed = new RoundsFeed();
-const MAX_AGE_MS = 3000;
+const MAX_AGE_MS = 1500;
 
 export async function handleVipRequest(req, res) {
   try {

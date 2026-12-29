@@ -2,11 +2,10 @@ import { ODDS, galeTable } from '../../shared/bacbo/odds.js';
 import { WHATSAPP_GROUP_URL } from '../config/site';
 import BottomNav from '../components/BottomNav';
 import HelpNote from '../components/HelpNote';
-import SiteHeader from '../components/SiteHeader';
 import { formatPercent } from '../utils/format';
 
 const STEPS = [
-  ['Lê as rondas da mesa', 'Com conta VIP e a ligação configurada, são rondas reais. Caso contrário, são simuladas e a página diz “Demonstração”.'],
+  ['Lê as rondas da mesa', 'Recebe cada resultado poucos segundos depois de sair. Se a ligação falhar, a página avisa; nunca mostra rondas inventadas.'],
   ['Procura os 16 padrões do manual', 'Xadrez, rampa, barreira, parzinho e os restantes. Quando um aparece, a app regista a cor que ele mandava jogar.'],
   ['Espera pelo resultado', 'A entrada só vai para o histórico depois de a ronda acabar, com o que saiu e o saldo de 1 € fictício.'],
   ['Compara com o acaso', 'Se um padrão funcionasse, o acerto ficava sempre acima do “acerto ao acaso”, e não só numa amostra pequena.'],
@@ -14,14 +13,13 @@ const STEPS = [
 
 const FAQ = [
   ['Porque é que não me diz onde apostar?', `Porque ninguém o pode saber. Cada ronda são dados novos: azul ${formatPercent(ODDS.Player)}, vermelho ${formatPercent(ODDS.Banker)} e amarelo (empate) ${formatPercent(ODDS.Tie)}, seja qual for o histórico.`],
-  ['Vejo saldo positivo. O padrão funciona?', 'Em poucas entradas é normal haver saldos positivos e negativos, só por sorte. Muda de mesa ou espera por mais rondas e vê se se mantém.'],
+  ['Vejo saldo positivo. O padrão funciona?', 'Em poucas entradas é normal haver saldos positivos e negativos, só por sorte. Espera por mais rondas e vê se se mantém.'],
   ['O que muda com o VIP?', 'Passas a ver as rondas reais da mesa, quando a ligação está configurada.'],
 ];
 
 export default function Support() {
   return (
     <>
-      <SiteHeader />
       <main className="page">
         <h1 className="page-title">Como funciona</h1>
         <ol className="mt-6 grid list-none gap-x-10 gap-y-6 p-0 sm:grid-cols-2">

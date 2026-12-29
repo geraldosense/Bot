@@ -15,12 +15,12 @@
   }
 
   :focus-visible {
-    outline: 2px solid #93b9f2;
+    outline: 2px solid #e9c46a;
     outline-offset: 2px;
   }
 
   .sheet :focus-visible {
-    outline-color: #0e1d33;
+    outline-color: #0b2a1d;
   }
 }
 
@@ -52,7 +52,7 @@
   }
 
   .btn-primary {
-    @apply btn bg-white text-ink hover:bg-card-soft;
+    @apply btn bg-gold text-ink hover:bg-gold-light;
   }
 
   .btn-quiet {

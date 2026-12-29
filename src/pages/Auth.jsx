@@ -1,8 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { randomSeed, simulateRounds } from '../../shared/bacbo/random.js';
-import BigRoad from '../components/BigRoad';
 import SenseBotLogo from '../components/SenseBotLogo';
 
 export default function Auth() {
@@ -12,7 +10,6 @@ export default function Auth() {
   const [form, setForm] = useState({ name: '', email: '', password: '', adult: false });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const rounds = useMemo(() => simulateRounds(150, randomSeed()), []);
 
   if (user) return <Navigate to="/Dashboard" replace />;
 
@@ -32,15 +29,10 @@ export default function Auth() {
   };
 
   return (
-    <main className="mx-auto grid min-h-screen max-w-5xl content-center gap-10 px-4 py-10 md:grid-cols-[1fr_22rem] md:items-center md:gap-14">
-      <div className="min-w-0">
-        <SenseBotLogo className="h-28 w-28" />
-        <h1 className="page-title mt-5">Bac Bo com números a sério</h1>
-        <p className="lead">Vê as rondas da mesa e o que cada padrão do manual teria feito. Tudo com dinheiro fictício.</p>
-        <div className="sheet mt-6 hidden overflow-hidden md:block" aria-hidden="true">
-          <BigRoad rounds={rounds} minColumns={20} label="Exemplo de registo" />
-        </div>
-      </div>
+    <main className="mx-auto flex min-h-screen max-w-sm flex-col px-4 pb-10 pt-10 sm:pt-14">
+      <SenseBotLogo className="mx-auto h-48 w-48 sm:h-56 sm:w-56" />
+      <h1 className="m-0 mt-4 text-center text-2xl font-extrabold tracking-tight text-white">Bac Bo ao vivo, ronda a ronda</h1>
+      <p className="mb-8 mt-2 text-center leading-relaxed text-zinc-400">Resultados da mesa, percentagens e histórico.</p>
 
       <form onSubmit={submit} className="grid gap-4">
         <h2 className="section-title">{registering ? 'Criar conta' : 'Entrar'}</h2>

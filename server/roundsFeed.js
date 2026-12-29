@@ -1,10 +1,10 @@
 /**
  * Rondas ao vivo da mesa. Só lê resultados: não há sinais nem previsões.
- * A ligação vem sempre das variáveis de ambiente; sem elas, a app usa a mesa
- * de demonstração.
+ * A ligação vem sempre das variáveis de ambiente. Sem elas, a app diz que não há
+ * ligação: nunca mostra rondas inventadas.
  */
 const GAME_ID = process.env.BACBO_GAME_ID || 'bac_bo';
-const POLL_MS = Math.max(2000, Number(process.env.ROUNDS_POLL_MS) || 5000);
+const POLL_MS = Math.max(1500, Number(process.env.ROUNDS_POLL_MS) || 2000);
 const LIMIT = 300;
 
 const OUTCOME_WORDS = [
@@ -79,7 +79,7 @@ export class RoundsFeed {
 
   start() {
     if (this.status === 'unconfigured') {
-      console.log('[mesa] CASINO_SUPABASE_URL / CASINO_SUPABASE_KEY em falta: mesa de demonstração');
+      console.log('[mesa] CASINO_SUPABASE_URL / CASINO_SUPABASE_KEY em falta: sem rondas ao vivo');
       return;
     }
     this.refresh();

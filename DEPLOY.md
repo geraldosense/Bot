@@ -32,7 +32,7 @@ Vercel → Project → Settings → Environment Variables:
 | `BACBO_GAME_ID` | `bac_bo` |
 | `VITE_SIGNAL_MODE` | `poll` |
 
-**Importante:** `SUPABASE_SERVICE_ROLE_KEY` ≠ `CASINO_SUPABASE_KEY`. A service_role é secreta. Sem as duas variáveis `CASINO_`, a mesa mostra rondas simuladas.
+**Importante:** `SUPABASE_SERVICE_ROLE_KEY` ≠ `CASINO_SUPABASE_KEY`. A service_role é secreta. Sem as duas variáveis `CASINO_`, a mesa aparece sem ligação.
 
 ---
 
@@ -69,7 +69,7 @@ npm run db:import
 | Funcionalidade | Render | Vercel |
 |----------------|--------|--------|
 | Contas Supabase | ✓ | ✓ (mesma tabela) |
-| Mesa ao vivo | WebSocket | Pedido a cada 5 s |
+| Mesa ao vivo | WebSocket | Pedido a cada 2 s |
 | Proprietário vê online | WS + presença | Presença (`lastSeenAt`) |
 | Quem está na mesa (gestão) | Tempo real WS | VIP com actividade nos últimos 90 s |
 
